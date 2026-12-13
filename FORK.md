@@ -134,14 +134,16 @@ through NanoHive, are not affected. The theme's search bar marks its own searche
 list doesn't include file names, so which books have one is kept in a small shared index on the
 server (`/data/nh/readaloud.json`, keep the `/data/nh` volume):
 
-- When the panel downloads a library's book list, books with an ebook (the list says which:
-  a readaloud only comes with one) that the index doesn't know yet, or that ABS says changed
-  since (`updatedAt` / file count), are checked: 20 at a time, by the NanoHive
+- When the panel downloads a library's book list, books the index doesn't know yet, or that ABS
+  says changed since (`updatedAt` / file count), are checked: 20 at a time, by the NanoHive
   container asking ABS (`/api/items/batch/get` with the user's own token). Browsers only say
   which books to check, never what the answer is.
-- Books without an ebook are never sent for checking. 9,000-book test library with 600 ebooks:
-  30 check requests (about 30 s in the background) instead of 450; after that only changed books
-  are re-checked.
+- Books with a main ebook (the list says which) are checked first, since that is where readalouds
+  normally are: on a 9,000-book test library with 600 ebooks the filter filled in after 30 check
+  requests instead of 450. Books without one follow, since a readaloud can also sit beside the
+  audio as a supplementary file. After that only changed books are re-checked.
+- The index is built from the libraries you open: a library whose page has never been opened in
+  NanoHive has no readaloud entries yet.
 
 ### Read-along reader
 

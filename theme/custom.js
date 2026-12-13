@@ -706,15 +706,21 @@
   function onItemList(results) {
     loadIndex().then((map) => {
       if (!map) return;
+      // Books with a main ebook (media.ebookFormat) first: that is where
+      // readalouds normally are, so on a big library the filter fills in after
+      // a few dozen checks instead of hundreds. The rest follow: a readaloud can
+      // also sit beside the audio as a supplementary file with no main ebook
+      // (field report: 15 of 2,402). Either way only books the index doesn't
+      // know yet, or that changed since, are checked.
+      const later = [];
       results.forEach((li) => {
         if (!li || !li.id || li.mediaType === 'podcast' || RA.queued.has(li.id) || RA.skip.has(li.id)) return;
-        // A readaloud only ever comes with an ebook, and the list says which books
-        // have one (media.ebookFormat): the rest need no check. On a 9,000-book
-        // library checking every book meant hundreds of ABS batch requests,
-        // a few per page visit, competing with the page's own requests.
-        if (li.media && !li.media.ebookFormat) return;
-        if (stale(li, map)) { RA.queued.add(li.id); RA.queue.push(li.id); }
+        if (!stale(li, map)) return;
+        RA.queued.add(li.id);
+        if (li.media && !li.media.ebookFormat) later.push(li.id);
+        else RA.queue.push(li.id);
       });
+      RA.queue.push(...later);
       run();
     });
   }
