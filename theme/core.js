@@ -1,4 +1,4 @@
-/* NanoHive ABS - Core Theme & Player  v3.141.0  (injected build) */
+/* NanoHive ABS - Core Theme & Player  v3.143.0  (injected build) */
 
 (function () {
   'use strict';
@@ -37,9 +37,34 @@
     } catch (e) {}
     return origFetch.call(this, input, init);
   };
+  // ABS's own GETs the theme needs too: the library numbers ABS's Stats page
+  // asks for are the same ones our "Library at a glance" tiles show, and both
+  // went to the server (2.8.1 staging test). While ABS's request runs and for a
+  // minute after, enhancements.js picks the answer up from here (nhAbsSeen)
+  // instead of asking again. Parsed from the text, so it is our own copy.
+  const NH_ABS_SHARE = /^\/api\/libraries\/[^/]+\/stats$/;
+  window.__nhAbsShare = window.__nhAbsShare || {};
+  function nhAbsShareNote(xhr, method, url) {
+    try {
+      if (String(method).toUpperCase() !== 'GET') return;
+      const path = new URL(String(url), window.location.origin).pathname.replace(/^\/audiobookshelf(?=\/)/, '');
+      if (!NH_ABS_SHARE.test(path)) return;
+      const p = new Promise((resolve) => {
+        xhr.addEventListener('loadend', () => {
+          let j = null;
+          try {
+            if (xhr.status === 200) j = (xhr.responseType === 'json') ? xhr.response : JSON.parse(xhr.responseText);
+          } catch (e) {}
+          resolve(j && typeof j === 'object' ? j : null);
+        });
+      });
+      window.__nhAbsShare[path] = { p: p, at: Date.now() };
+    } catch (e) {}
+  }
   const origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function (method, url) {
     try { arguments[1] = bumpPersonalized(url); } catch (e) {}
+    nhAbsShareNote(this, method, arguments[1]);
     return origOpen.apply(this, arguments);
   };
   const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
@@ -593,7 +618,12 @@ div.flex.items-center.py-2:has(> div > p > #settings-library-uses-bookshelf) { d
 /* Our headings carry a bottom margin; the wrapper owns it now so the buttons sit
    on the title's line rather than being pushed below it. */
 .nh-sa-head > h2.nh-rs-heading, .nh-sa-head > h2.nh-rf-heading { margin-bottom: 0 !important; }
-#nh-recent-series-row .nh-sa-head, :is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-sa-head { margin: 0 0 1rem; }
+/* Heading to covers: ABS leaves 0.75em (its header padding, 12px at the default
+   card size, scaling with the +/- control). --nh-row-em is ABS's row font size,
+   copied onto the row list by nhHomeRhythm, since our rows sit outside ABS's own
+   sized elements. The series strip keeps 6px of its own above the covers. (2.8.2) */
+:is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-sa-head { margin: 0 0 calc(var(--nh-row-em, 16px) * 0.75); }
+#nh-recent-series-row .nh-sa-head { margin: 0 0 max(0px, calc(var(--nh-row-em, 16px) * 0.75 - 6px)); }
 
 /* Drawer and backdrop are built in JS at every viewport, but all their styling lives in
    the max-width:640px block. Above that they'd otherwise be unstyled divs in normal flow,
@@ -738,7 +768,10 @@ html.nh-covers-std :is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-cove
 /* Saved: collapse the card out of the row instead of it just vanishing. */
 :is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-card { transition: opacity .24s ease, transform .24s ease; }
 :is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-card.nh-rf-done { opacity: 0; transform: scale(0.94); pointer-events: none; }
-:is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-title { font-family: var(--nh-serif), 'Spectral', serif; font-size: var(--nh-rf-fs, 0.82rem); color: var(--nh-text-2, #d8cfc2); margin: 8px 0 0; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* One line, cut with "...", like ABS's own card titles. Two lines let a single
+   long title make the whole row taller than its neighbours (2.8.2). The full
+   title is in the tooltip. */
+:is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-title { font-family: var(--nh-serif), 'Spectral', serif; font-size: var(--nh-rf-fs, 0.82rem); color: var(--nh-text-2, #d8cfc2); margin: 8px 0 0; line-height: 1.3; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The prompt under the title is what tells you the tile is a rating control --
    the row used to say so only by revealing stars on hover, which said nothing at
    all on a phone. Tapping the tile opens the rate sheet (nhRfSheet). */
@@ -794,6 +827,12 @@ html.nh-covers-std :is(#nh-rate-finished-row, #nh-mark-finished-row) .nh-rf-cove
    views and silently put the flex context one level too deep in the standard one. */
 .nh-home-flexed { display: flex !important; flex-direction: column !important; }
 .nh-home-flexed > * { margin-top: 0 !important; }
+/* Even gaps between home rows (2.8.2, Pawel: "the space between horizontal
+   categories is not unified"). nhHomeRhythm measures each row and owns the space
+   ABOVE it as padding-top; margins are taken out entirely, since they collapse
+   in plain block flow but add up in the flex column above, which is one of the
+   reasons the gaps differed. Stamped on the same host element as the order class. */
+.nh-home-rhythm > * { margin-top: 0 !important; margin-bottom: 0 !important; }
 
 /* ---- home section reorder (settings panel) -------------------------------- */
 .nh-ho-wrap { margin-top: 14px; }

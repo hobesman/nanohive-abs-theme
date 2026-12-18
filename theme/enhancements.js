@@ -1,4 +1,4 @@
-/* NanoHive ABS - JS Enhancements  v6.247.0  (injected build) */
+/* NanoHive ABS - JS Enhancements  v6.250.0  (injected build) */
 
 (function () {
   'use strict';
@@ -2704,7 +2704,7 @@
           a.className = 'nh-ys-row nh-sesh-row';
           a.href = getBaseNH() + '/item/' + s2.libraryItemId;
           const th = document.createElement('span'); th.className = 'nh-ys-thumb';
-          th.style.backgroundImage = 'url("/api/items/' + s2.libraryItemId + '/cover?width=80' + (tk ? '&token=' + encodeURIComponent(tk) : '') + '")';
+          nhThumbBg(th, '/api/items/' + s2.libraryItemId + '/cover?width=80' + (tk ? '&token=' + encodeURIComponent(tk) : ''));
           a.appendChild(th);
           const mid = document.createElement('span'); mid.className = 'nh-ys-mid';
           const nm = document.createElement('span'); nm.className = 'nh-ys-name'; nm.textContent = s2.displayTitle || '?';
@@ -5209,6 +5209,48 @@
     }
   }
 
+  // Where our Recent Series row lives. Before ABS's own (hidden) Recent Series
+  // row when there is one. ABS only sends that shelf when series were added
+  // lately, though (Pawel's 1,800-book library has none), and the row used to be
+  // appended to #bookshelf then: AFTER the whole list of rows, under the list's
+  // 6em bottom margin (a ~105px gap, 2.8.2), and out of reach of the home
+  // section order, which only sees the list's own children. Now it goes into the
+  // list where ABS would have put it, right after Recently Added, or at the end
+  // of the list. Moves only when it is not already there, so ticks stay quiet.
+  function nhRsPlace(row) {
+    const nativeRow = findNativeRecentSeriesRow();
+    if (nativeRow && nativeRow.parentNode) {
+      if (row.nextElementSibling !== nativeRow) nativeRow.parentNode.insertBefore(row, nativeRow);
+      return true;
+    }
+    const host = nhHomeRowHost();
+    if (!host) {
+      if (row.parentNode) return true;
+      const bs = document.getElementById('bookshelf');
+      if (!bs) return false;
+      bs.appendChild(row);
+      return true;
+    }
+    // ABS's own spot for it: after Recently Added, else after the continue rows.
+    // A fixed anchor also keeps it from swapping places with our Rate / Mark
+    // finished rows, which are appended at the end of the list as they load.
+    const idOf = (el) => nhShelfId(el) || nhShelfId(el.querySelector && el.querySelector('.bookshelf-row'));
+    const kids = Array.prototype.filter.call(host.children, (el) => el !== row);
+    let anchor = null;
+    for (const k of ['recently-added', 'continue-series', 'continue-reading', 'continue-listening']) {
+      anchor = kids.find((el) => idOf(el) === k) || null;
+      if (anchor) break;
+    }
+    if (anchor) {
+      if (row.previousElementSibling !== anchor) host.insertBefore(row, anchor.nextSibling);
+    } else {
+      const ours = kids.find((el) => /^nh-(rate|mark)-finished-row$/.test(el.id));
+      if (ours) { if (row.nextElementSibling !== ours) host.insertBefore(row, ours); }
+      else if (row.parentNode !== host) host.appendChild(row);
+    }
+    return true;
+  }
+
   async function manageRecentSeries() {
     try {
       const homeOk = /\/library\/[^/]+\/?$/.test(window.location.pathname);
@@ -5232,14 +5274,13 @@
       if (nhRecentSeries.loading || !nhRecentSeries.data || !nhRecentSeries.data.length) return;
 
       if (document.getElementById('nh-recent-series-row')) {
-        // Row already built. Re-park it before the (hidden) native Recent Series
-        // row every cycle so it never strands at the bottom when the native row
-        // mounts late, and re-copy padding to track ABS's cover-size slider zoom.
+        // Row already built. Re-park it every cycle (before the hidden native
+        // Recent Series row, or into the row list, see nhRsPlace) so it never
+        // strands at the bottom when ABS mounts its rows late, and re-copy
+        // padding to track ABS's cover-size slider zoom.
         const existing = document.getElementById('nh-recent-series-row');
         const nativeRow = findNativeRecentSeriesRow();
-        if (nativeRow && nativeRow.parentNode && existing.nextElementSibling !== nativeRow) {
-          nativeRow.parentNode.insertBefore(existing, nativeRow);
-        }
+        nhRsPlace(existing);
         try {
           const sib = nativeRow || nhShelfRows().find(r => r.id !== 'nh-recent-series-row');
           const pad = nhShelfIndent(sib);
@@ -5270,8 +5311,7 @@
       row.dataset.key = key;
       row.innerHTML = renderRecentSeriesInner(nhRecentSeries.data, libId, base);
 
-      if (nativeRow && nativeRow.parentNode) nativeRow.parentNode.insertBefore(row, nativeRow);
-      else { const bs = document.getElementById('bookshelf'); if (bs) bs.appendChild(row); else return; }
+      if (!nhRsPlace(row)) return;
 
       try {
         const sib = nativeRow || nhShelfRows().find(r => r.id !== 'nh-recent-series-row');
@@ -6240,39 +6280,67 @@
   // Cached PER LIBRARY. One shared map meant that switching libraries left the
   // previous library's data in place, and any series missing from it fell back to
   // card data, the exact untrustworthy source this was built to stop using.
-  const nhSpBooks = { maps: {}, fetching: {} };
+  // #42 follow-up (tbellefeuille, 2026-12-17: laggy pages, progress not saving,
+  // this request on top of the network tab): it used to ask ABS for EVERY series
+  // with all its books in one go (limit=100000), on every library page whether a
+  // series card was showing or not, and when that failed (a reverse proxy timing
+  // out on a big library) it asked again on the very next tick, 7 times in 20s
+  // in the probe. On a big library that kept the server busy nonstop and the
+  // player's progress saves timed out behind it. Now it only runs when a series
+  // card is on screen, in pages of 100 by name with a breather in between (cards
+  // badge as their page lands, each series' book list is whole within a page),
+  // and a failure waits 1, then 5, then 30 minutes before the next try.
+  const NH_SP_PAGE = 100;
+  const NH_SP_WAIT = [60e3, 300e3, 1800e3];
+  const nhSpBooks = { maps: {}, partial: {}, fetching: {}, fails: {}, retryAt: {} };
   function nhSpEnsureMap(libId) {
     if (!libId) return null;
     if (nhSpBooks.maps[libId]) return nhSpBooks.maps[libId];
     if (nhSpBooks.fetching[libId]) return null;
+    if (Date.now() < (nhSpBooks.retryAt[libId] || 0)) return null;
     nhSpBooks.fetching[libId] = true;
     const base = getBaseNH();
     const tok = getTokenNH();
-    // limit=0 means ZERO ROWS on the series endpoint (unlike items), see the A8 notes.
-    fetch(base + '/api/libraries/' + libId + '/series?limit=100000&page=0', {
-      headers: tok ? { Authorization: 'Bearer ' + tok } : {},
-      credentials: 'include',
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        delete nhSpBooks.fetching[libId];
-        if (!d) return;
-        const map = {};
-        (d.results || []).forEach((s) => {
-          if (!s || !s.id) return;
-          map[s.id] = (s.books || []).map((b) => b.id || b.libraryItemId).filter(Boolean);
-        });
-        nhSpBooks.maps[libId] = map;
+    const map = {};
+    nhSpBooks.partial[libId] = map;
+    const fail = () => {
+      delete nhSpBooks.fetching[libId];
+      const n = (nhSpBooks.fails[libId] || 0) + 1;
+      nhSpBooks.fails[libId] = n;
+      nhSpBooks.retryAt[libId] = Date.now() + NH_SP_WAIT[Math.min(n, NH_SP_WAIT.length) - 1];
+    };
+    const page = (pg) => {
+      // limit=0 means ZERO ROWS on the series endpoint (unlike items), see the A8 notes.
+      fetch(base + '/api/libraries/' + libId + '/series?sort=name&limit=' + NH_SP_PAGE + '&page=' + pg, {
+        headers: tok ? { Authorization: 'Bearer ' + tok } : {},
+        credentials: 'include',
       })
-      .catch(() => { delete nhSpBooks.fetching[libId]; });
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!d || !Array.isArray(d.results)) { fail(); return; }
+          d.results.forEach((s) => {
+            if (!s || !s.id) return;
+            map[s.id] = (s.books || []).map((b) => b.id || b.libraryItemId).filter(Boolean);
+          });
+          const total = Number(d.total) || 0;
+          const more = d.results.length === NH_SP_PAGE && (!total || (pg + 1) * NH_SP_PAGE < total) && pg < 2000;
+          if (more) { setTimeout(() => page(pg + 1), 250); return; }
+          delete nhSpBooks.fetching[libId];
+          delete nhSpBooks.fails[libId];
+          nhSpBooks.maps[libId] = map;
+        })
+        .catch(fail);
+    };
+    page(0);
     return null;
   }
   // Authoritative ids only. There is deliberately NO fallback to the card's own
   // books[]: that list can be short, and a short list makes a part-read series
   // look finished, which is the bug this whole path exists to prevent. A series
-  // the map does not know about (another library, a stale card) gets no badge.
+  // the map does not know about (another library, a stale card, a page not in
+  // yet) gets no badge.
   function nhSpIdsFor(libId, sid) {
-    const map = libId ? nhSpBooks.maps[libId] : null;
+    const map = libId ? (nhSpBooks.maps[libId] || nhSpBooks.partial[libId]) : null;
     const ids = map && map[sid];
     return ids && ids.length ? ids : null;
   }
@@ -6373,10 +6441,13 @@
       return;
     }
     const libId = getLibIdNH();
-    if (libId) nhSpEnsureMap(libId);
+    // Only series cards need the map (collapsed-series book cards carry their
+    // own complete list), so pages without one never ask for it (#42).
+    const seriesCards = document.querySelectorAll('[id^="series-card-"]');
+    if (libId && seriesCards.length) nhSpEnsureMap(libId);
 
     // (a) the series grid and the home shelves: real series cards.
-    document.querySelectorAll('[id^="series-card-"]').forEach((card) => {
+    seriesCards.forEach((card) => {
       const area = card.querySelector('[cy-id="covers-area"]');
       if (!area) return;
       // Cards are virtual and recycled, so the ids are re-read every tick and the
@@ -9133,13 +9204,63 @@
     setTimeout(() => { try { nhFfRender(); } catch (e) {} }, 80);
   }
 
+  // A failed request must not turn into one request per tick (#42: the whole
+  // library list is a heavy ask on a big server). Each key waits 30 seconds,
+  // then 2, then 10 minutes before trying again.
+  const NH_LF_WAIT = [30e3, 120e3, 600e3];
+  const nhLfFails = {};
+  function nhLfMayTry(key) { const f = nhLfFails[key]; return !f || Date.now() >= f.at; }
+  function nhLfFailed(key) {
+    const f = nhLfFails[key] || { n: 0 };
+    f.n++;
+    f.at = Date.now() + NH_LF_WAIT[Math.min(f.n, NH_LF_WAIT.length) - 1];
+    nhLfFails[key] = f;
+  }
+
+  // One GET per URL at a time, the answer kept for a minute, at most 4 running
+  // at once. The Stats page cards each asked for /api/users and every user's
+  // listening stats on their own: 36 requests in the same second for 18 users
+  // in Pawel's HAR (#42 follow-up), the server flat out for 5 seconds. Every
+  // caller gets its own copy, so one card tidying the data cannot touch another.
+  const nhSg = { cache: {}, queue: [], running: 0 };
+  function nhSgPump() {
+    while (nhSg.running < 4 && nhSg.queue.length) {
+      const job = nhSg.queue.shift();
+      nhSg.running++;
+      job().then(() => { nhSg.running--; nhSgPump(); });
+    }
+  }
+  function nhSharedGet(url, tok) {
+    let ent = nhSg.cache[url];
+    if (!ent || (!ent.pending && Date.now() - ent.at > 60e3)) {
+      ent = { pending: true, at: 0, p: null };
+      nhSg.cache[url] = ent;
+      ent.p = new Promise((resolve) => {
+        nhSg.queue.push(() => fetch(url, { headers: { Authorization: 'Bearer ' + tok } })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+          .then((j) => {
+            ent.pending = false;
+            ent.at = Date.now();
+            if (j === null && nhSg.cache[url] === ent) delete nhSg.cache[url];
+            resolve(j);
+          }));
+        nhSgPump();
+      });
+    }
+    return ent.p.then((j) => {
+      if (j === null || typeof j !== 'object') return j;
+      try { return structuredClone(j); } catch (e) { return JSON.parse(JSON.stringify(j)); }
+    });
+  }
+
   // Unfiltered library total (denominator for the count pill when only a
   // NATIVE filter is active, the shelf itself then holds the filtered count).
   function nhLfEnsureLibTotal(libId) {
     const key = nhLf.mode + '|' + libId;
     if (nhLf.libTotalKey === key && nhLf.libTotal !== null) return;
     if (nhLf.libTotalKey !== key) { nhLf.libTotalKey = key; nhLf.libTotal = null; }
-    if (nhLf.libTotalFetching) return;
+    if (nhLf.libTotalFetching || !nhLfMayTry('tot|' + key)) return;
     const tok = nhSrToken();
     if (!tok) return;
     nhLf.libTotalFetching = true;
@@ -9147,9 +9268,41 @@
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         nhLf.libTotalFetching = false;
-        if (j && typeof j.total === 'number' && nhLf.libTotalKey === key) nhLf.libTotal = j.total;
+        if (!j || typeof j.total !== 'number') { nhLfFailed('tot|' + key); return; }
+        delete nhLfFails['tot|' + key];
+        if (nhLf.libTotalKey === key) nhLf.libTotal = j.total;
       })
-      .catch(() => { nhLf.libTotalFetching = false; });
+      .catch(() => { nhLf.libTotalFetching = false; nhLfFailed('tot|' + key); });
+  }
+
+  // Pawel's HAR (#42 follow-up): every return to Library downloaded the whole
+  // library again (1.3 MB and about 1.3 s of server work on his ~1,800 books,
+  // ABS's own first shelf waiting behind it), because the list was dropped the
+  // moment you left the page. Lists are now kept per view for 10 minutes, at
+  // most 3 of them, and all thrown away the moment ABS says a book was added,
+  // changed or removed. No way to hear ABS = no keeping, same as before.
+  const NH_LF_KEEP = 10 * 60e3;
+  const nhLfCache = {};          // key -> { at, items }
+  let nhLfSock = null;
+  function nhLfCacheLive() {
+    let s = null;
+    try { s = window.$nuxt && window.$nuxt.$root && window.$nuxt.$root.socket; } catch (e) {}
+    if (!s || typeof s.on !== 'function') return false;
+    if (s !== nhLfSock) {
+      // a new socket (fresh login) starts with nothing kept
+      Object.keys(nhLfCache).forEach((k) => delete nhLfCache[k]);
+      const drop = () => { Object.keys(nhLfCache).forEach((k) => delete nhLfCache[k]); };
+      // 'disconnect' too: news sent while the line was down never arrives
+      ['item_added', 'item_updated', 'item_removed', 'items_added', 'items_updated', 'disconnect'].forEach((ev) => { try { s.on(ev, drop); } catch (e) {} });
+      nhLfSock = s;
+    }
+    return true;
+  }
+  function nhLfCacheKeep(key, items) {
+    if (!nhLfCacheLive()) return;
+    nhLfCache[key] = { at: Date.now(), items: items };
+    const keys = Object.keys(nhLfCache).sort((a, b) => nhLfCache[b].at - nhLfCache[a].at);
+    keys.slice(3).forEach((k) => delete nhLfCache[k]);
   }
 
   // hobesman fork: set text only when it differs. Any text write is a childList
@@ -9164,8 +9317,10 @@
       nhLf.itemsKey = key;
       nhLf.items = null;
       nhLf.fetching = false;
+      const kept = nhLfCache[key];
+      if (kept && Date.now() - kept.at < NH_LF_KEEP && nhLfCacheLive() && nhLfSock.connected !== false) nhLf.items = kept.items;
     }
-    if (!nhLf.items && !nhLf.fetching) {
+    if (!nhLf.items && !nhLf.fetching && nhLfMayTry('it|' + key)) {
       const tok = nhSrToken();
       if (tok) {
         nhLf.fetching = true;
@@ -9177,9 +9332,12 @@
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
             nhLf.fetching = false;
-            if (j && Array.isArray(j.results) && nhLf.itemsKey === key) nhLf.items = j.results;
+            if (!j || !Array.isArray(j.results)) { nhLfFailed('it|' + key); return; }
+            delete nhLfFails['it|' + key];
+            nhLfCacheKeep(key, j.results);
+            if (nhLf.itemsKey === key) nhLf.items = j.results;
           })
-          .catch(() => { nhLf.fetching = false; });
+          .catch(() => { nhLf.fetching = false; nhLfFailed('it|' + key); });
       }
     }
     return { key: key, nat: nat };
@@ -10484,23 +10642,25 @@
     if (!page) return;
     const T = nhGsT();
     const tok = nhSrToken();
-    if (!nhNr.list && !nhNr.fetching && tok) {
+    if (!nhNr.list && !nhNr.fetching && tok && nhLfMayTry('nr|' + libId)) {
       nhNr.fetching = true;
       fetch('/api/libraries/' + libId + '/narrators', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           nhNr.fetching = false;
-          if (j && Array.isArray(j.narrators) && nhNr.libId === libId) nhNr.list = j.narrators;
+          if (!j || !Array.isArray(j.narrators)) { nhLfFailed('nr|' + libId); return; }
+          if (nhNr.libId === libId) nhNr.list = j.narrators;
         })
-        .catch(() => { nhNr.fetching = false; });
+        .catch(() => { nhNr.fetching = false; nhLfFailed('nr|' + libId); });
     }
     // ONE items fetch builds every collage (narratorName is on minified items,     // per-narrator requests took 15s+ on big libraries)
-    if (!nhNr.byName && !nhNr.itemsFetching && tok) {
+    if (!nhNr.byName && !nhNr.itemsFetching && tok && nhLfMayTry('nri|' + libId)) {
       nhNr.itemsFetching = true;
       fetch('/api/libraries/' + libId + '/items?limit=0&sort=media.metadata.title', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          if (!(j && Array.isArray(j.results)) || nhNr.libId !== libId) { nhNr.itemsFetching = false; return; }
+          if (!(j && Array.isArray(j.results))) { nhNr.itemsFetching = false; nhLfFailed('nri|' + libId); return; }
+          if (nhNr.libId !== libId) { nhNr.itemsFetching = false; return; }
           const map = {};
           j.results.forEach((it) => {
             const nn = ((it.media && it.media.metadata && it.media.metadata.narratorName) || '');
@@ -10513,7 +10673,7 @@
           nhNr.byName = map;
           nhNr.itemsFetching = false;
         })
-        .catch(() => { nhNr.itemsFetching = false; });
+        .catch(() => { nhNr.itemsFetching = false; nhLfFailed('nri|' + libId); });
     }
     if (!nhNr.list) return;
 
@@ -11838,12 +11998,16 @@
     const bookshelf = document.getElementById('bookshelf');
     if (!bookshelf) return;
     const tok = nhSrToken();
-    if (!nhCl.list && !nhCl.fetching && tok) {
+    if (!nhCl.list && !nhCl.fetching && tok && nhLfMayTry('cl|' + libId)) {
       nhCl.fetching = true;
       fetch('/api/libraries/' + libId + '/collections?limit=0', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' })
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => { nhCl.fetching = false; if (j && Array.isArray(j.results) && nhCl.libId === libId) nhCl.list = j.results; })
-        .catch(() => { nhCl.fetching = false; });
+        .then((j) => {
+          nhCl.fetching = false;
+          if (!j || !Array.isArray(j.results)) { nhLfFailed('cl|' + libId); return; }
+          if (nhCl.libId === libId) nhCl.list = j.results;
+        })
+        .catch(() => { nhCl.fetching = false; nhLfFailed('cl|' + libId); });
     }
     if (!nhCl.list) return;
 
@@ -12700,9 +12864,40 @@
     };
   }
 
+  // Small cover thumbs (stats lists, finished list, sessions card). ABS sends
+  // covers with no caching info at all, so the browser downloaded a cover again
+  // for every spot it sat in (one book in Top books, Best rated and Longest =
+  // 3-4 downloads on staging) and again on every redraw (the sessions card
+  // every 30s). Now each cover is fetched once per visit and every spot gets
+  // the local copy. A book without a cover (404) is remembered as such and its
+  // thumb stays the plain tile, it used to ask once per spot. Any other failure
+  // falls back to the plain address, so a cover still shows the way it always
+  // did. The store hangs off the function so it exists whenever the first
+  // caller runs.
+  function nhThumbBg(el, url) {
+    const m = nhThumbBg.m || (nhThumbBg.m = new Map());
+    const key = url.replace(/[?&]token=[^&]*/, '');
+    const set = (x, src) => { if (src !== 'none') x.style.backgroundImage = 'url("' + src + '")'; };
+    let ent = m.get(key);
+    if (ent && ent.src) { set(el, ent.src); return; }
+    if (ent) { ent.wait.push(el); return; }
+    ent = { src: '', wait: [el] };
+    m.set(key, ent);
+    const done = (src) => { ent.src = src; ent.wait.forEach((x) => set(x, src)); ent.wait = []; };
+    fetch(url).then((r) => {
+      if (r.status === 404) return 'none';
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob().then((b) => URL.createObjectURL(b));
+    }).then(done).catch(() => done(url));
+    if (m.size > 600) {
+      const k = m.keys().next().value; const old = m.get(k); m.delete(k);
+      if (old && /^blob:/.test(old.src)) URL.revokeObjectURL(old.src);
+    }
+  }
+
   function nhYsBarRow(name, secs, max, thumb) {
     const row = document.createElement('div'); row.className = 'nh-ys-row';
-    if (thumb) { const c = document.createElement('span'); c.className = 'nh-ys-thumb'; c.style.backgroundImage = 'url("' + thumb + '")'; row.appendChild(c); }
+    if (thumb) { const c = document.createElement('span'); c.className = 'nh-ys-thumb'; nhThumbBg(c, thumb); row.appendChild(c); }
     const mid = document.createElement('span'); mid.className = 'nh-ys-mid';
     const nm = document.createElement('span'); nm.className = 'nh-ys-name'; nm.textContent = name; nm.title = name;
     const bar = document.createElement('span'); bar.className = 'nh-ys-bar';
@@ -12801,7 +12996,7 @@
       rows.done.forEach((p) => {
         const row = document.createElement('div'); row.className = 'nh-ys-frow';
         const th = document.createElement('span'); th.className = 'nh-ys-thumb';
-        th.style.backgroundImage = 'url("/api/items/' + p.libraryItemId + '/cover?width=80' + tq + '")';
+        nhThumbBg(th, '/api/items/' + p.libraryItemId + '/cover?width=80' + tq);
         row.appendChild(th);
         const nm = document.createElement('span'); nm.className = 'nh-ys-name'; nhFdTitle(p.libraryItemId, nm);
         // The hidden date input holds the value; nhDateWrap adds the typeable
@@ -13260,14 +13455,30 @@
     page(0).catch(() => {}).then(() => { nhLs.libItems[libId] = map; nhLs.libFetching[libId] = false; nhLs.sig = ''; });
   }
 
+  // ABS's own request for the same address (core.js notes it while it runs and
+  // for a minute after), or null. Gives up waiting after 20s so a request that
+  // never finishes cannot hold our card back; the caller then asks itself.
+  function nhAbsSeen(url) {
+    try {
+      const m = window.__nhAbsShare;
+      const s = m && m[new URL(url, location.origin).pathname.replace(/^\/audiobookshelf(?=\/)/, '')];
+      if (!s || Date.now() - s.at > 60e3) return null;
+      return Promise.race([s.p, new Promise((r) => setTimeout(() => r(null), 20e3))]);
+    } catch (e) { return null; }
+  }
+
   // Library numbers (#33), fetched once per library and summed for "all".
+  // ABS's Stats page asks for the current library's numbers itself, so that
+  // answer is reused (nhAbsSeen) and only the other libraries are asked for.
   const nhLsG = { stats: {}, series: {}, fetching: {} };
   function nhLsGlanceFetch(libId) {
     if (nhLsG.stats[libId] !== undefined || nhLsG.fetching[libId]) return;
     nhLsG.fetching[libId] = true;
     const H = { headers: { Authorization: 'Bearer ' + nhSrToken() } };
+    const statsUrl = '/api/libraries/' + libId + '/stats';
     Promise.all([
-      fetch('/api/libraries/' + libId + '/stats', H).then((r) => (r.ok ? r.json() : null)),
+      (nhAbsSeen(statsUrl) || Promise.resolve(null))
+        .then((j) => j || fetch(statsUrl, H).then((r) => (r.ok ? r.json() : null))),
       fetch('/api/libraries/' + libId + '/series?limit=1', H).then((r) => (r.ok ? r.json() : null)),
     ]).then((res) => {
       nhLsG.stats[libId] = res[0] || null;
@@ -13363,7 +13574,7 @@
     if (!nhLs.users && !nhLs.fetching && tok && nhLs.tries < 5) {
       nhLs.fetching = true; nhLs.tries++;
       Promise.all([
-        fetch('/api/users', { headers: { Authorization: 'Bearer ' + tok } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        nhSharedGet('/api/users', tok),
         fetch('/_nh/api/ratings', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]).then((res) => {
         nhLs.ratings = res[1] || { items: {} };
@@ -13371,8 +13582,8 @@
         nhLs.users = us.filter((u) => u.isActive !== false).map((u) => ({ id: u.id, username: u.username }));
         nhLs.fetching = false;
         nhLs.users.forEach((u) => {
-          fetch('/api/users/' + u.id + '/listening-stats', { headers: { Authorization: 'Bearer ' + tok } })
-            .then((r) => (r.ok ? r.json() : null)).then((st) => { if (st) { nhLs.stats[u.id] = st; nhLs.sig = ''; } }).catch(() => {});
+          nhSharedGet('/api/users/' + u.id + '/listening-stats', tok)
+            .then((st) => { if (st) { nhLs.stats[u.id] = st; nhLs.sig = ''; } }).catch(() => {});
         });
       }).catch(() => { nhLs.fetching = false; });
     }
@@ -13457,7 +13668,7 @@
       best.forEach((b) => {
         const rowEl = document.createElement('div'); rowEl.className = 'nh-ys-row';
         const th = document.createElement('span'); th.className = 'nh-ys-thumb';
-        th.style.backgroundImage = 'url("/api/items/' + b.id + '/cover?width=80' + tq + '")';
+        nhThumbBg(th, '/api/items/' + b.id + '/cover?width=80' + tq);
         const mid = document.createElement('span'); mid.className = 'nh-ys-mid';
         const nm = document.createElement('span'); nm.className = 'nh-ys-name';
         nm.textContent = nhLsTitle(b.id) || '…';
@@ -13655,7 +13866,7 @@
         // including admins (Pawel). Absence from the shared store cannot mean
         // that, a user who has simply not opened the app since is absent too,         // so the filter is the explicit tombstone the DELETE leaves behind.
         Promise.all([
-          fetch('/api/users', { headers: { Authorization: 'Bearer ' + tok } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          nhSharedGet('/api/users', tok),
           fetch('/_nh/api/stats', { headers: { Authorization: 'Bearer ' + tok } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         ]).then((res) => {
           const j = res[0];
@@ -13668,8 +13879,8 @@
           nhSb.users = us.filter((u) => u.isActive !== false).map((u) => ({ id: u.id, username: u.username, type: u.type, opted: !!out[u.id] }));
           nhSb.fetching = false;
           nhSb.users.forEach((u) => {
-            fetch('/api/users/' + u.id + '/listening-stats', { headers: { Authorization: 'Bearer ' + tok } })
-              .then((r) => (r.ok ? r.json() : null)).then((st) => { if (st) nhSb.stats[u.id] = st; }).catch(() => {});
+            nhSharedGet('/api/users/' + u.id + '/listening-stats', tok)
+              .then((st) => { if (st) nhSb.stats[u.id] = st; }).catch(() => {});
           });
         }).catch(() => { nhSb.fetching = false; });
       } else {
@@ -14288,8 +14499,7 @@
   function nhUsersFetchStats(uid, tok) {
     if (!tok || nhUav.statTried[uid]) return;
     nhUav.statTried[uid] = true;
-    fetch('/api/users/' + uid + '/listening-stats', { headers: { Authorization: 'Bearer ' + tok } })
-      .then((r) => (r.ok ? r.json() : null))
+    nhSharedGet('/api/users/' + uid + '/listening-stats', tok)
       .then((st) => { if (st) { nhUav.stats[uid] = st; nhUav.sig = ''; } })
       .catch(() => {});
   }
@@ -14932,7 +15142,7 @@
   // at-a-glance "what am I running" readout. Restore it and add the theme version.
   // Bump NH_THEME_VERSION on each release (the composite THEME_VERSION from NH_CONFIG is
   // shown on hover for exact per-file versions).
-  const NH_THEME_VERSION = 'v2.8.0';
+  const NH_THEME_VERSION = 'v2.8.2';
   // The RELEASES LIST, not this version's own tag. Linking to
   // /releases/tag/<version> looked tidier, but it 404s for any build running
   // ahead of its release, which is every staging build, and any nightly. The
@@ -15323,6 +15533,7 @@
       const t = document.createElement('p');
       t.className = 'nh-rf-title';
       t.textContent = nhRfTitles[id] || '';
+      t.title = t.textContent; // one line now (2.8.2), the full title on hover
       a.appendChild(t);
       // The tile says what it is instead of only revealing stars under a cursor
       // that a phone does not have. Tapping anywhere on the tile opens the sheet.
@@ -15490,6 +15701,7 @@
       const t = document.createElement('p');
       t.className = 'nh-rf-title';
       t.textContent = nhRfTitles[id] || '';
+      t.title = t.textContent; // one line now (2.8.2), the full title on hover
       a.appendChild(t);
       const cta = document.createElement('p');
       cta.className = 'nh-rf-cta';
@@ -15822,6 +16034,110 @@
     want.forEach((s, i) => {
       const v = String(i + 1);
       if (s.el.style.order !== v) s.el.style.order = v;
+    });
+  }
+
+  // ---- even gaps between home rows (2.8.2) ---------------------------------
+  // Pawel: "the space between horizontal categories is not unified". ABS's own
+  // rows sit 2.75em apart: 0.5em left under the cards, a 1.5em row margin and
+  // 0.75em of header padding, where em is the card-size font (16px at the default
+  // size, 44px gap; it scales with the +/- control). Every other row type has its
+  // own insides: our Rate what you finished row had no header padding (32px above
+  // it), the author row keeps more room under its cards, the series row carried
+  // a 2.2rem margin, and a custom section order turns the list into a flex column
+  // where margins add up instead of collapsing. So nothing here guesses: per row
+  // it measures where the heading text starts below the row's top and where the
+  // lowest card ends above its bottom, and gives each row the padding-top that
+  // leaves exactly 2.75em between the cards above and the heading. Margins are
+  // zeroed by .nh-home-rhythm (core.js). Every value is relative to the row's own
+  // box, so a second pass changes nothing, and padding never wakes the DOM
+  // observer (it only watches childList).
+  const NH_RH_CARDS = '[id^="book-card-"], [id^="series-card-"], [id^="author-card-"], [id^="collection-card-"], [id^="playlist-card-"], .nh-rf-card, .nh-rs-card';
+  const nhRhCache = new WeakMap();
+  function nhRhInsets(row, box, pad) {
+    const sig = Math.round(box.width) + 'x' + Math.round(box.height - pad) + ':' + row.childElementCount;
+    const c = nhRhCache.get(row);
+    if (c && c.sig === sig && Date.now() - c.at < 3000) return c;
+    const vis = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.width > 0 ? r : null; };
+    const hero = row.querySelector('#nh-hero-container');
+    // heading: the row's title (ABS h2, placard h2, ours), or the hero's greeting
+    let headEl = hero ? (hero.firstElementChild || hero) : null;
+    if (!headEl) headEl = Array.prototype.find.call(row.querySelectorAll('h2'), (h) => !!vis(h)) || null;
+    // content: the lowest card, or for the hero its slides and arrows
+    let bottom = -Infinity;
+    const take = (el) => { const r = vis(el); if (r && r.bottom > bottom) bottom = r.bottom; };
+    if (hero) {
+      Array.prototype.forEach.call(hero.children, take);
+    } else {
+      const cards = row.querySelectorAll(NH_RH_CARDS);
+      for (let i = 0; i < cards.length && i < 60; i++) take(cards[i]);
+      // What a card shows can hang below its box: at small card sizes our star
+      // line under the author wraps out of ABS's card (14px at the smallest
+      // size). So the first cards are also looked inside.
+      for (let i = 0; i < cards.length && i < 12; i++) {
+        const inner = cards[i].querySelectorAll('*');
+        for (let k = 0; k < inner.length && k < 60; k++) {
+          const el = inner[k];
+          if (el.tagName === 'IMG' || (!el.children.length && el.textContent.trim())) take(el);
+        }
+      }
+      if (bottom === -Infinity) {
+        // a row type we do not know: anything that paints (text, images, covers)
+        const all = row.querySelectorAll('img, p, span, h3, div');
+        for (let i = 0; i < all.length && i < 400; i++) {
+          const el = all[i];
+          if (el.tagName === 'IMG' || (!el.children.length && el.textContent.trim())) take(el);
+        }
+      }
+    }
+    if (bottom === -Infinity) return null;
+    let headTop = box.top + pad;
+    if (headEl) { const hr = vis(headEl); if (hr) headTop = hr.top; }
+    const out = { sig, at: Date.now(), head: headTop - box.top - pad, slack: box.bottom - bottom };
+    nhRhCache.set(row, out);
+    return out;
+  }
+  function nhHomeRhythm() {
+    if (!document.body.classList.contains('nh-home') && !/\/library\/[^/]+\/?$/.test(location.pathname)) return;
+    const host = nhHomeRowHost();
+    if (!host) return;
+    if (!host.classList.contains('nh-home-rhythm')) host.classList.add('nh-home-rhythm');
+    const absRow = host.querySelector('.bookshelf-row');
+    const em = parseFloat(getComputedStyle(absRow || host).fontSize) || 16;
+    const gap = Math.round(2.75 * em);
+    // our rows' heading-to-covers spacing follows the same size (core.js)
+    if (host.style.getPropertyValue('--nh-row-em') !== em + 'px') host.style.setProperty('--nh-row-em', em + 'px');
+    // read everything, then write
+    const rows = [];
+    Array.prototype.forEach.call(host.children, (el) => {
+      if (!(el instanceof HTMLElement) || getComputedStyle(el).display === 'none') return;
+      const box = el.getBoundingClientRect();
+      if (box.height < 4) return;
+      const pad = parseFloat(el.style.paddingTop) || 0;
+      const mar = parseFloat(el.style.marginTop) || 0;
+      const ins = nhRhInsets(el, box, pad);
+      if (ins) rows.push({ el, box, pad, mar, ins });
+    });
+    rows.sort((a, b) => a.box.top - b.box.top);
+    rows.forEach((r, i) => {
+      // The first row keeps the page's own top spacing. Every other row gets
+      // padding-top for the space it needs, or, when even with none the gap
+      // would already be too big (under the welcome carousel at the smallest
+      // card size), a negative margin that pulls it up the difference.
+      let pad = '', mar = '';
+      if (i > 0) {
+        const prev = rows[i - 1];
+        // with none of our own padding or margin, the gap would be:
+        const bare = (r.box.top - r.mar + r.ins.head) - (prev.box.bottom - prev.ins.slack);
+        const need = Math.round(gap - bare);
+        pad = Math.max(0, need) + 'px';
+        if (need < 0) mar = need + 'px';
+      }
+      const off = (cur, want) => Math.abs((parseFloat(cur) || 0) - (parseFloat(want) || 0)) >= 1 || (!want && cur);
+      if (off(r.el.style.paddingTop, pad)) { r.el.style.paddingTop = pad; nhRhCache.delete(r.el); }
+      if (off(r.el.style.marginTop, mar)) {
+        if (mar) r.el.style.setProperty('margin-top', mar, 'important'); else r.el.style.removeProperty('margin-top');
+      }
     });
   }
 
@@ -16336,6 +16652,7 @@
     safe(nhForceDetailView);
     safe(nhStdShelfTitles);
     safe(nhHomeOrderApply);
+    safe(nhHomeRhythm);
     safe(nhHomeOrderSync);
     safe(nhSelectionClass);
     safe(nhHookRouter);
