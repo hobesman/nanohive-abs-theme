@@ -2956,7 +2956,7 @@
     const eLeft = escapeHtmlNH(d.leftSideText);
     const eRight = escapeHtmlNH(d.rightSideText);
     return `
-        <div class="nh-hero-banner" style="width: 100%; position: relative; overflow: hidden; background-color: var(--nh-raised); border-radius: 24px; padding: 48px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); cursor: pointer; transition: transform 0.2s ease;">
+        <div class="nh-hero-banner" data-item-id="${escapeHtmlNH(d.id || '')}" style="width: 100%; position: relative; overflow: hidden; background-color: var(--nh-raised); border-radius: 24px; padding: 48px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); cursor: pointer; transition: transform 0.2s ease;">
 
           <div class="nh-hero-bg" style="position: absolute; inset: -12%; background-image: url('${eCover}'); background-size: cover; background-position: center; filter: blur(60px) brightness(0.5) saturate(1.4); z-index: 0; pointer-events: none;"></div>
           <button class="nh-hero-x" type="button" title="${escapeHtmlNH(t.heroReset || '')}" aria-label="${escapeHtmlNH(t.heroReset || '')}">✕</button>
@@ -3063,6 +3063,7 @@
 
   // The home-page shelf rows (ABS 3: the children of div.pb-20 on the home route),
   // never one of ours.
+  window.__nhForkShelfId = nhShelfId; // hobesman fork hook (theme/custom.js, Popular row)
   function nhShelfRows() {
     if (NH3.route().name !== 'home') return [];
     const scope = nh3HomeScope();
@@ -7951,6 +7952,7 @@
     if (md.explicit) out.push('explicit');
     if (li.isMissing) out.push('missing');
     if (li.isInvalid) out.push('invalid');
+    if (window.__nhForkFormats) out.push(...window.__nhForkFormats(li)); // hobesman fork hook (theme/custom.js)
     return out;
   }
   // Tracks (#39), ABS's three buckets.
@@ -9438,7 +9440,8 @@
 
     // Build the composed view (full minified item objects, the same shape the
     // shelf fetches itself, so it can render them natively).
-    const viewSig = key + '|' + nhLf.sort + '|' + nhLf.filter + '|' + nhLf.who + '|' + nhLfFxSig() + '|' + nhRs.sig + '|' + nhCm.sig;
+    const viewSig = key + '|' + nhLf.sort + '|' + nhLf.filter + '|' + nhLf.who + '|' + nhLfFxSig() + '|' + nhRs.sig + '|' + nhCm.sig
+      + '|' + ((window.__nhForkSig && window.__nhForkSig()) || ''); // hobesman fork hook (theme/custom.js)
     if (nhLf.viewSig !== viewSig) {
       nhLf.viewSig = viewSig;
       // series rating = mean of its rated books' averages (same math as the

@@ -13,7 +13,7 @@ To keep merges clean, the fork's code lives in its own files:
 
 | File | What |
 |---|---|
-| `theme/custom.js` | All fork UI (injected after the upstream theme scripts; ABS 2 only) |
+| `theme/custom.js` | All fork UI (injected after the upstream theme scripts) |
 | `theme/custom-early.js` | Request caches (series badge data, Filter & sort list), injected first in `<head>` |
 | `theme/reader/` | Read-along reader (ES modules, loaded on demand) and its foliate-js copy |
 | `fork/nh-fork.locations.template` | Extra nginx locations |
@@ -30,8 +30,8 @@ fixes (see Performance).
 ## Audiobookshelf 3
 
 On ABS 3 the page is upstream's `theme3`, with these performance changes (in
-`theme3/features.js`, marked `hobesman fork`, unless noted). `theme/custom.js` and the
-features it holds are ABS 2 only until they are ported. Measured on a 9,000-book library:
+`theme3/features.js`, marked `hobesman fork`, unless noted). The features below work on both versions
+(`theme/custom.js` checks for `window.NH3`, which only ABS 3 has). Measured on a 9,000-book library:
 
 - **Filter & sort book list** (`theme/custom-early.js`, the same cache as on ABS 2): downloaded
   in pages of 500, so covers don't wait behind it (5.8 s at worst in one go, 0.4 s in pages), and
@@ -43,6 +43,8 @@ features it holds are ABS 2 only until they are ported. Measured on a 9,000-book
   pages narrower than 1024 px the details and the report link kept moving each other. Both kept
   the theme's passes running nonstop (30 a second).
 - **Filtered library**: the theme's own grid only keeps the rows near the screen in the page.
+- **Browser tab**: the custom logo as the icon and the custom name in the title (`theme/custom.js`).
+  The ABS 2 theme did this; upstream's theme3 3.0.1 left it out.
 
 ## Performance (Audiobookshelf 2)
 
@@ -144,6 +146,9 @@ reply carries an `X-NH-Similar: 1` header). Any search with even one exact resul
 through untouched, so exact results are never delayed. Apps that talk to ABS directly, not
 through NanoHive, are not affected. The theme's search bar marks its own searches
 (`X-NH-No-Fuzzy`) so the server leaves them alone.
+
+On ABS 3 the close matches are added at the end of ABS's own search menu; its full search
+results page (Enter) is not changed.
 
 ### Readaloud filter
 

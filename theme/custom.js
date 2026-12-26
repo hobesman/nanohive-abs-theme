@@ -3,6 +3,8 @@
 // Fork-only additions live here, not in the upstream theme files, so the daily
 // upstream merge rarely conflicts. Injected after book-details.js by the
 // '</html>' sub_filter in default.conf.template.
+// Runs on both of the theme's versions: window.NH3 (theme3/app.js) is there on
+// Audiobookshelf 3 only, and marks the places where the two pages differ.
 
 (function () {
   'use strict';
@@ -33,7 +35,9 @@
        (body #page-wrapper #item-page-wrapper button.abs-btn.bg-info *),
        so the badge's colors need a more specific selector to win. */
     body #page-wrapper #item-page-wrapper #nh-readaloud-badge,
-    body #page-wrapper #item-page-wrapper #nh-readaloud-badge * {
+    body #page-wrapper #item-page-wrapper #nh-readaloud-badge *,
+    html body .page-wrapper .page-bg-gradient #nh-readaloud-badge#nh-readaloud-badge,
+    html body .page-wrapper .page-bg-gradient #nh-readaloud-badge#nh-readaloud-badge * {
         color: var(--nh-amber, #e0c27a) !important;
     }
   `;
@@ -52,6 +56,8 @@
   const cache = {}; // itemId -> readaloudFile() result, '' (none) or 'pending'
 
   function token() {
+    // ABS 3 logs in with a cookie; this marker makes theme3's fetch use it.
+    if (window.NH3) return window.NH3.user ? window.NH3.TOKEN : '';
     if (window.__NH_TOKEN) return window.__NH_TOKEN;
     try {
       const st = window.$nuxt && window.$nuxt.$store;
@@ -117,7 +123,8 @@
   // Matched by its label (localized via ABS's strings), then by ABS's
   // bg-info class.
   function findReadButton() {
-    const row = document.querySelector('#item-page-wrapper .flex.items-center.justify-center.md\\:justify-start.pt-4')
+    const row = (window.NH3 && document.querySelector('.page-bg-gradient div.flex.flex-wrap.pt-4'))
+      || document.querySelector('#item-page-wrapper .flex.items-center.justify-center.md\\:justify-start.pt-4')
       || document.querySelector('#item-page-wrapper [class*="pt-4 flex"]');
     if (!row) return null;
     const btns = Array.from(row.querySelectorAll(':scope > button'));
@@ -157,6 +164,7 @@
     badge.title = 'Read and listen at the same time';
     badge.setAttribute('aria-label', badge.title);
     if (getComputedStyle(btn).position === 'static') btn.style.position = 'relative';
+    if (window.NH3) btn.style.setProperty('overflow', 'visible', 'important'); // ABS 3 buttons clip, the badge sits past the corner
     btn.appendChild(badge);
   }
 
@@ -232,6 +240,7 @@
     }
     #nh-rq-btn:hover { border-color: var(--nh-amber, #e0c27a); color: var(--nh-text-1, #f4eee2); }
     #nh-rq-btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    @media (max-width: 1100px) { header[cy-id="appbar"] #nh-rq-btn { padding: 0 8px; margin: 0 4px; } header[cy-id="appbar"] #nh-rq-btn .nh-rq-btn-label { display: none; } }
     @media (max-width: 767px) { #nh-rq-btn { padding: 0 8px; margin: 0 4px; } #nh-rq-btn .nh-rq-btn-label { display: none; } }
 
     #nh-rq { position: fixed; inset: 0; z-index: 600; display: flex; justify-content: center; align-items: flex-start; padding-top: 8vh; font-family: var(--nh-sans, system-ui); }
@@ -304,14 +313,18 @@
   // ---- Top-bar button, right after ABS's search box ----
   function placeButton() {
     checkEnabled();
-    const appbar = document.getElementById('appbar');
+    const appbar = document.getElementById('appbar') || (window.NH3 && document.querySelector('header[cy-id="appbar"]'));
     let btn = document.getElementById('nh-rq-btn');
     if (enabled !== true || !appbar) { if (btn) btn.remove(); return; }
     // The search box's block in the appbar row (the row is the element that
     // also holds ABS's flex-grow spacer).
     let anchor = appbar.querySelector('form');
+    if (window.NH3) { // ABS 3: the header's own child that holds the search box
+      anchor = appbar.querySelector('input[aria-controls="global-search-menu"]');
+      while (anchor && anchor.parentElement !== appbar) anchor = anchor.parentElement;
+    } else
     while (anchor && anchor.parentElement && anchor.parentElement !== appbar && !anchor.parentElement.querySelector(':scope > .grow')) anchor = anchor.parentElement;
-    if (!anchor || !anchor.parentElement || anchor.parentElement === appbar) { if (btn) btn.remove(); return; }
+    if (!anchor || !anchor.parentElement || (!window.NH3 && anchor.parentElement === appbar)) { if (btn) btn.remove(); return; }
     if (btn && btn.previousElementSibling === anchor) return;
     if (!btn) {
       btn = document.createElement('button');
@@ -477,7 +490,7 @@
       h += '<div class="nh-rq-q">These books in your library look similar. Make sure it isn’t one of them:</div><div class="nh-rq-lib">';
       c.matches.forEach((m) => {
         const md = (m.item.media && m.item.media.metadata) || {};
-        h += `<a class="nh-rq-row" href="${esc(itemHref(m.item.id))}" target="_blank" rel="noopener">
+        h += `<a class="nh-rq-row" href="${esc(itemHref(m.item))}" target="_blank" rel="noopener">
           <img class="nh-rq-cover" src="/api/items/${encodeURIComponent(m.item.id)}/cover?width=120" alt="" loading="lazy">
           <div class="nh-rq-info"><div class="nh-rq-t">${esc(md.title || '')}</div>
             <div class="nh-rq-sub">${esc(md.authorName || ((md.authors || []).map((a) => a.name).join(', ')))}${md.seriesName ? ' · ' + esc(md.seriesName) : ''}</div>
@@ -494,7 +507,9 @@
     return h;
   }
 
-  function itemHref(id) {
+  function itemHref(item) {
+    const id = item.id;
+    if (window.NH3) return window.NH3.itemUrl(item.libraryId || window.NH3.libId(), encodeURIComponent(id));
     const base = (window.$nuxt && window.$nuxt.$router && window.$nuxt.$router.options && window.$nuxt.$router.options.base) || '/';
     return base.replace(/\/?$/, '/') + 'item/' + encodeURIComponent(id);
   }
@@ -763,7 +778,8 @@
 
   function afterShown(fn) {
     const t0 = Date.now();
-    const ok = () => document.body && (document.body.classList.contains('nh-page-ready') || document.body.classList.contains('nh-series-ready'));
+    const ok = () => document.body && (document.body.classList.contains('nh-page-ready') || document.body.classList.contains('nh-series-ready')
+      || document.documentElement.classList.contains('nh3-ready'));
     const go = () => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200));
     (function wait() { if (ok() || Date.now() - t0 > 8000) go(); else setTimeout(wait, 200); })();
   }
@@ -1075,10 +1091,107 @@
       GS.awaiting = (e.target.value || '').trim().length >= 2 ? Date.now() : 0;
     }
   }, true);
+
+  // ---- ABS 3: its own search box, with its own results menu ----
+  // Its search runs on the ABS server, out of reach from here, so this looks up
+  // the exact hits itself and, when there are fewer than MIN_EXACT books, adds the
+  // close matches at the end of the menu.
+  if (!window.NH3) return;
+  const NH3 = window.NH3;
+  const BOX = 'input[aria-controls="global-search-menu"]';
+  const V = { q: '', seq: 0, timer: null, busy: false, rows: null };
+  const css3 = document.createElement('style');
+  css3.textContent = `
+    #nh-sim { border-top: 1px solid var(--nh-hairline, rgba(255,255,255,0.08)); margin-top: 4px; padding: 4px 0; }
+    #nh-sim .nh-sim-h { padding: 6px 12px 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: .04em; color: var(--nh-muted-2, #9a9085); }
+    #nh-sim a { display: flex; align-items: center; gap: 12px; padding: 8px 12px; color: var(--nh-text-1, #f4eee2); text-decoration: none; }
+    #nh-sim a:hover { background: var(--color-dropdown-item-hover, rgba(255,255,255,0.08)); }
+    #nh-sim img, #nh-sim .nh-sim-i { width: 48px; height: 48px; flex-shrink: 0; border-radius: 4px; object-fit: cover; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; }
+    #nh-sim .nh-sim-t, #nh-sim .nh-sim-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #nh-sim .nh-sim-t { font-size: 0.875rem; font-weight: 500; }
+    #nh-sim .nh-sim-s { font-size: 0.75rem; color: var(--nh-text-2, #d8cfc2); }
+  `;
+  document.head.appendChild(css3);
+  const libUrl = (lib, rest) => NH3.base + '/library/' + lib.id + rest;
+  function simRows(m, exact) {
+    const out = [];
+    m.books.slice(exact.books.length).forEach((b) => out.push({ href: NH3.itemUrl(b.copies[0].lib.id, b.copies[0].itemId), img: NH3.cover(b.copies[0].itemId, 120), t: b.title, s: b.author }));
+    m.series.slice(exact.series.length).forEach((s) => out.push({ href: libUrl(s.copies[0].lib, '/series/' + s.copies[0].seriesId), icon: 'collections_bookmark', t: s.name, s: '' }));
+    m.authors.slice(exact.authors.length).forEach((a) => out.push({ href: libUrl(a.copies[0].lib, '/authors/' + a.copies[0].authorId), icon: 'person', t: a.name, s: '' }));
+    return out;
+  }
+  async function simSearch(q) {
+    const seq = ++V.seq;
+    V.q = q; V.rows = null; V.busy = true;
+    try {
+      const lib = { id: NH3.libId() };
+      const d = await NH3.json('/api/libraries/' + lib.id + '/search?limit=12&q=' + encodeURIComponent(q), { headers: { 'X-NH-No-Fuzzy': '1' } });
+      const exact = {
+        books: (d.book || []).concat(d.podcast || []).map((b) => {
+          const md = b.libraryItem.media.metadata;
+          return { title: md.title || '', author: md.authorName || md.author || (md.authors || []).map((a) => a.name).join(', '), copies: [{ itemId: b.libraryItem.id, lib }] };
+        }),
+        series: (d.series || []).map((s) => ({ name: (s.series || s).name || '' })),
+        authors: (d.authors || []).map((a) => ({ name: a.name || '' })),
+      };
+      if (seq !== V.seq) return;
+      if (exact.books.length < MIN_EXACT) {
+        simDraw();
+        const m = await findMore(q, exact, [lib], NH3.TOKEN);
+        if (seq !== V.seq) return;
+        V.rows = m ? simRows(m, exact) : [];
+      } else V.rows = [];
+    } catch (e) { if (seq === V.seq) V.rows = []; }
+    if (seq === V.seq) { V.busy = false; simDraw(); }
+  }
+  function simDraw() {
+    const menu = document.querySelector('[cy-id="global-search-menu"]');
+    const input = menu && menu.parentElement.querySelector(BOX) || document.activeElement;
+    let box = document.getElementById('nh-sim');
+    const q = input && input.matches && input.matches(BOX) ? input.value.trim() : '';
+    if (!menu || !V.q || q !== V.q || (!V.busy && !(V.rows && V.rows.length))) { if (box) box.remove(); return; }
+    const sig = V.seq + '|' + (V.busy ? 'busy' : V.rows.length);
+    if (!box || box.dataset.sig !== sig) {
+      if (box) box.remove();
+      box = document.createElement('div');
+      box.id = 'nh-sim'; box.dataset.sig = sig;
+      const h = document.createElement('div');
+      h.className = 'nh-sim-h'; h.textContent = V.busy ? 'Searching for similar matches…' : 'Similar matches';
+      box.appendChild(h);
+      (V.busy ? [] : V.rows).forEach((r) => {
+        const a = document.createElement('a');
+        a.href = r.href;
+        let pic;
+        if (r.img) { pic = document.createElement('img'); pic.src = r.img; pic.alt = ''; pic.loading = 'lazy'; }
+        else { pic = document.createElement('span'); pic.className = 'nh-sim-i material-symbols'; pic.textContent = r.icon; }
+        const tx = document.createElement('div'); tx.style.minWidth = '0';
+        [['nh-sim-t', r.t], ['nh-sim-s', r.s]].forEach(([k, v]) => { if (v) { const p = document.createElement('div'); p.className = k; p.textContent = v; tx.appendChild(p); } });
+        a.append(pic, tx);
+        a.addEventListener('click', (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+          e.preventDefault();
+          if (document.activeElement) document.activeElement.blur(); // closes ABS's menu
+          NH3.go(r.href);
+        });
+        box.appendChild(a);
+      });
+    }
+    // Last in the menu, also after ABS adds its own rows behind it.
+    if (box.parentElement !== menu || menu.lastElementChild !== box) menu.appendChild(box);
+  }
+  document.addEventListener('input', (e) => {
+    if (!e.target || !e.target.matches || !e.target.matches(BOX)) return;
+    const q = e.target.value.trim();
+    clearTimeout(V.timer);
+    V.seq++; V.q = ''; V.rows = null; V.busy = false;
+    if (q.length >= 3) V.timer = setTimeout(() => simSearch(q), 600);
+  }, true);
+  new MutationObserver(simDraw).observe(document.body, { childList: true, subtree: true });
 })();
 
 (function () {
   'use strict';
+  if (window.NH3) return; // ABS 2 only
 
   // ==========================================
   // Load-timing report (troubleshooting slow page loads). Off by default.
@@ -1213,6 +1326,7 @@
 
 (function () {
   'use strict';
+  if (window.NH3) return; // ABS 2 only
 
   // ==========================================
   // Home shelves: one scroll measurement per shelf per frame.
@@ -1321,6 +1435,7 @@
   // The element holding the home shelves (the one the theme's own rows go in,
   // so the row also joins the home section order in the theme's settings).
   function host() {
+    if (window.NH3) return document.querySelector('.page-bg-gradient div.pb-20');
     const r = document.querySelector('#bookshelf .bookshelf-row');
     if (!r) return null;
     let row = r;
@@ -1331,6 +1446,7 @@
     return row.parentElement;
   }
   const shelfIdOf = (el) => {
+    if (window.NH3) return el && window.__nhForkShelfId ? window.__nhForkShelfId(el) : null;
     const vm = el && el.__vue__;
     if (!vm) return null;
     return vm.shelfId || (vm.$props && vm.$props.shelfId) || (vm.shelf && vm.shelf.id) || null;
@@ -1429,7 +1545,7 @@
 
   function build(row, books, libId) {
     const base = basePath();
-    const tk = token();
+    const tk = window.NH3 ? '' : token();
     const tq = tk ? '&token=' + encodeURIComponent(tk) : '';
     row.innerHTML = '';
     const bar = document.createElement('div');
@@ -1463,11 +1579,11 @@
       const m = meta[b.id];
       const a = document.createElement('a');
       a.className = 'nh-pop-card';
-      a.href = base + '/item/' + b.id;
+      a.href = window.NH3 ? window.NH3.itemUrl(libId, b.id) : base + '/item/' + b.id;
       a.title = m.t + (m.a ? ' · ' + m.a : '');
       const cov = document.createElement('div');
       cov.className = 'nh-pop-cover';
-      cov.style.backgroundImage = 'url("' + base + '/api/items/' + b.id + '/cover?width=400' + tq + '")';
+      cov.style.backgroundImage = 'url("' + (window.NH3 ? '' : base) + '/api/items/' + b.id + '/cover?width=400' + tq + '")';
       const rk = document.createElement('div');
       rk.className = 'nh-pop-rank';
       rk.textContent = '#' + b.rank;
@@ -1501,14 +1617,19 @@
   function fit(row, hostEl) {
     const setVar = (k, v) => { if (row.style.getPropertyValue(k) !== v) row.style.setProperty(k, v); };
     const own = (el) => el.closest('#' + ROW_ID) || el.closest('#nh-hero-container') || el.closest('#nh-recent-series-row') || el.closest('#nh-rate-finished-row') || el.closest('#nh-mark-finished-row');
-    for (const el of document.querySelectorAll('#bookshelf [id^="cover-area-"]')) {
+    for (const el of document.querySelectorAll(window.NH3 ? '.page-bg-gradient div.pb-20 .box-shadow-book' : '#bookshelf [id^="cover-area-"]')) {
       if (own(el)) continue;
       const w = el.getBoundingClientRect().width;
       if (w > 40) { setVar('--nh-pop-cw', Math.round(w) + 'px'); break; }
     }
-    for (const el of document.querySelectorAll('#bookshelf [cy-id="title"]')) {
+    for (const el of document.querySelectorAll(window.NH3 ? '.page-bg-gradient div.pb-20 .box-shadow-book + div.mt-2 p.text-start' : '#bookshelf [cy-id="title"]')) {
       if (own(el)) continue;
       if (el.getBoundingClientRect().width > 10) { setVar('--nh-pop-fs', getComputedStyle(el).fontSize); break; }
+    }
+    if (window.NH3) { // line up with the headings of ABS's own shelves
+      const h = Array.prototype.find.call(hostEl.querySelectorAll('h2'), (el) => !own(el) && el.getBoundingClientRect().width > 0);
+      const x = h ? Math.max(0, Math.round(h.getBoundingClientRect().left - hostEl.getBoundingClientRect().left)) + 'px' : '';
+      if (x && row.style.paddingLeft !== x) row.style.paddingLeft = x;
     }
     const strip = hostEl.querySelector('.bookshelf-row');
     if (strip) {
@@ -1573,4 +1694,62 @@
   } catch (e) {}
   setInterval(queueTick, 1000);
   window.addEventListener('resize', queueTick);
+})();
+
+(function () {
+  'use strict';
+  if (!window.NH3) return; // the ABS 2 theme does this itself (nhApplyTabIdentity)
+
+  // ==========================================
+  // Browser tab: the custom logo as the icon, the custom name in the title.
+  // The ABS 2 theme had this; theme3 3.0.1 doesn't, so the tab fell back to
+  // ABS's own /favicon.ico and "... - abs". Runs from theme3's passes and right
+  // after ABS changes <head>, and writes only when something differs. ABS's own
+  // head elements are React's: none is removed, ours is added next to them.
+  // ==========================================
+  const NH3 = window.NH3;
+  const tint = { key: '', url: '' };
+  // colorizeLogo: the logo's shape in the accent color, as in the top bar.
+  function tinted(src, color) {
+    const key = src + '|' + color;
+    if (tint.key === key) return tint.url;
+    tint.key = key; tint.url = '';
+    const im = new Image();
+    im.onload = () => {
+      if (tint.key !== key) return;
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = im.naturalWidth || 64; cv.height = im.naturalHeight || 64;
+        const c = cv.getContext('2d');
+        c.drawImage(im, 0, 0);
+        c.globalCompositeOperation = 'source-in';
+        c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height);
+        tint.url = cv.toDataURL('image/png');
+        apply();
+      } catch (e) {} // a logo from another site can't be read: keep it as it is
+    };
+    im.src = src;
+    return '';
+  }
+  function apply() {
+    const s = NH3.settings || {};
+    const name = String(s.appName || '').trim();
+    if (name) {
+      const t = document.title.replace(/(^| - )(?:abs|audiobookshelf)$/i, (m, sep) => sep + name);
+      if (t !== document.title) document.title = t;
+    }
+    const logo = s.logoUrl || '';
+    const href = logo && ((s.colorizeLogo && tinted(logo, s.accentColor || '#e0c27a')) || logo);
+    let link = document.getElementById('nh-favicon');
+    if (link && link.dataset.src === href) return;
+    if (link) link.remove();
+    if (!href) return;
+    link = document.createElement('link'); // a new element: browsers may ignore a changed href
+    link.id = 'nh-favicon'; link.rel = 'icon'; link.href = href; link.dataset.src = href;
+    document.head.appendChild(link);
+  }
+  const safe = () => { try { apply(); } catch (e) {} };
+  safe();
+  NH3.onChange(safe);
+  new MutationObserver(safe).observe(document.head, { childList: true, subtree: true, characterData: true });
 })();

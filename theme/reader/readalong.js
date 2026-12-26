@@ -778,6 +778,12 @@ export async function open(opts) {
 // was stopped.
 function stopOtherPlayback() {
   let stopped = false
+  if (window.NH3) { // ABS 3: its player lives in a React context (same check as NH3.play)
+    try {
+      const media = window.NH3.ctx('media', (v) => typeof v.playItem === 'function' && 'playerControls' in v)
+      if (media && media.streamLibraryItem) { media.clearStreamMedia(); stopped = true }
+    } catch (e) { console.warn('[nh-readalong] could not close the ABS player', e) }
+  }
   try {
     const find = (vm, depth) => {
       if (!vm || depth > 60) return null
