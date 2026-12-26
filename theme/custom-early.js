@@ -121,7 +121,8 @@
   const userId = () => {
     try { const u = window.$nuxt.$store.state.user.user; return (u && u.id) || ''; } catch (e) { return ''; }
   };
-  const shown = () => document.body && (document.body.classList.contains('nh-page-ready') || document.body.classList.contains('nh-series-ready'));
+  const shown = () => document.body && (document.body.classList.contains('nh-page-ready') || document.body.classList.contains('nh-series-ready')
+    || document.documentElement.classList.contains('nh3-ready')); // nh3-ready: the ABS 3 theme
   function pageShown() {
     return new Promise((res) => {
       if (shown()) return res();
@@ -182,6 +183,31 @@
     // Progress only shapes lists filtered or sorted by it.
     s.on('user_item_progress_updated', () => { dirtyProgress = Date.now(); });
   })(0);
+  // ABS 3 keeps its socket to itself, so listen to the messages it receives
+  // (read only: socket.io frames look like 42["item_updated",{...}]). Installed
+  // before ABS's own scripts pick up window.WebSocket.
+  try {
+    const changed = /^42(?:\/[^,]*,)?\["(item_added|item_updated|item_removed|items_added|items_updated)"/;
+    const progress = /^42(?:\/[^,]*,)?\["user_item_progress_updated"/;
+    window.WebSocket = new Proxy(window.WebSocket, {
+      construct(T, args, target) {
+        const ws = Reflect.construct(T, args, target === window.WebSocket ? T : target);
+        if (/\/socket\.io\//.test(String(args[0]))) {
+          ws.addEventListener('message', (ev) => {
+            if (typeof ev.data !== 'string') return;
+            const head = ev.data.slice(0, 80);
+            const m = changed.exec(head);
+            if (m) {
+              dirtyAll = Date.now();
+              // for the series badge map (theme3/features.js, nhForkSpLoad)
+              if (!/updated$/.test(m[1])) { try { localStorage.setItem('nh-fork-changed', String(dirtyAll)); } catch (e) {} }
+            } else if (progress.test(head)) dirtyProgress = Date.now();
+          });
+        }
+        return ws;
+      },
+    });
+  } catch (e) {}
   const dirty = (k, e) => e.at < dirtyAll || (e.at < dirtyProgress && k.indexOf('progress') >= 0);
 
   // The list is parsed once per page session and the same data handed out on

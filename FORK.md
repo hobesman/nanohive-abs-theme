@@ -13,7 +13,7 @@ To keep merges clean, the fork's code lives in its own files:
 
 | File | What |
 |---|---|
-| `theme/custom.js` | All fork UI (injected after the upstream theme scripts) |
+| `theme/custom.js` | All fork UI (injected after the upstream theme scripts; ABS 2 only) |
 | `theme/custom-early.js` | Request caches (series badge data, Filter & sort list), injected first in `<head>` |
 | `theme/reader/` | Read-along reader (ES modules, loaded on demand) and its foliate-js copy |
 | `fork/nh-fork.locations.template` | Extra nginx locations |

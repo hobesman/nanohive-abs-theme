@@ -49,13 +49,8 @@ map $nh_flavor $nh_tail {
     v3      '<script><!--# include virtual="/_nh/v3/i18n.js" --></script><script><!--# include virtual="/_nh/v3/app.js" --></script><script><!--# include virtual="/_nh/v3/styles.js" --></script><script src="/_nh/v3/features.js"></script><script src="/_nh/v3/reader.js"></script>';
     default '<script><!--# include virtual="/_nh/enhancements.js" --></script><script><!--# include virtual="/_nh/book-details.js" --></script><script><!--# include virtual="/_nh/custom.js" --></script>';
 }
-# hobesman fork: the fork's own scripts (custom.js in $nh_tail above, and
-# custom-early.js here) are written for ABS 2's Vue client, so they load with
-# the ABS 2 theme only. On ABS 3 the page is upstream's theme3 as it is.
-map $nh_flavor $nh_fork_head {
-    v3      '';
-    default '<script><!--# include virtual="/_nh/custom-early.js" --></script>';
-}
+# hobesman fork: custom.js (in the default line above) is written for ABS 2's Vue
+# client, so it loads with the ABS 2 theme only.
 
 # Login handoff for ABS 3. Its web client keeps the login in an httpOnly cookie
 # (access_token) and never sends a bearer, while the ABS API and our auth_request
@@ -623,8 +618,9 @@ server {
 
         # hobesman fork: theme/custom-early.js, request caches that must be in
         # place before any theme script runs (top of <head>, before core.js).
-        # ABS 2 only, see $nh_fork_head.
-        sub_filter '<head>' '<head>$nh_fork_head';
+        # On ABS 3 as well: theme3 asks for the same book list.
+        sub_filter '<head>'
+            '<head><script><!--# include virtual="/_nh/custom-early.js" --></script>';
     }
 
     # hobesman fork: extra locations (ReadMeABook bridge), see fork/.

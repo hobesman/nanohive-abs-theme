@@ -5277,11 +5277,37 @@
   const NH_SP_PAGE = 100;
   const NH_SP_WAIT = [60e3, 300e3, 1800e3];
   const nhSpBooks = { maps: {}, partial: {}, fetching: {}, fails: {}, retryAt: {} };
+  // hobesman fork: the finished map (series id -> book ids) is kept in this browser,
+  // per user and library. Without that every full page load asked ABS for all series
+  // again, 100 at a time (17 requests, ~0.8 s of server time each, on a 9,000-book
+  // library). A saved map is used at once; it is fetched again in the background when
+  // it is over 6 hours old or a book was added or removed since (custom-early.js
+  // notes that time in nh-fork-changed).
+  const NH_FORK_SP_TTL = 6 * 3600e3;
+  const nhForkSpKey = (libId) => (NH3.user && NH3.user.id ? 'nh-spmap3:' + NH3.user.id + ':' + libId : '');
+  function nhForkSpLoad(libId) {
+    try {
+      const c = JSON.parse(localStorage.getItem(nhForkSpKey(libId)) || 'null');
+      if (!c || !c.map || typeof c.map !== 'object') return null;
+      const changed = Number(localStorage.getItem('nh-fork-changed')) || 0;
+      return { map: c.map, stale: Date.now() - c.at > NH_FORK_SP_TTL || c.at < changed };
+    } catch (e) { return null; }
+  }
+  function nhForkSpSave(libId, map, at) {
+    const k = nhForkSpKey(libId);
+    if (k) { try { localStorage.setItem(k, JSON.stringify({ at: at, map: map })); } catch (e) {} }
+  }
   function nhSpEnsureMap(libId) {
     if (!libId) return null;
     if (nhSpBooks.maps[libId]) return nhSpBooks.maps[libId];
     if (nhSpBooks.fetching[libId]) return null;
     if (Date.now() < (nhSpBooks.retryAt[libId] || 0)) return null;
+    const saved = nhForkSpLoad(libId); // hobesman fork
+    if (saved) {
+      nhSpBooks.maps[libId] = saved.map;
+      if (!saved.stale) return saved.map;
+    }
+    const startedAt = Date.now();
     nhSpBooks.fetching[libId] = true;
     const base = getBaseNH();
     const tok = getTokenNH();
@@ -5312,9 +5338,12 @@
           delete nhSpBooks.fetching[libId];
           delete nhSpBooks.fails[libId];
           nhSpBooks.maps[libId] = map;
+          nhForkSpSave(libId, map, startedAt); // hobesman fork
         })
         .catch(fail);
     };
+    // hobesman fork: with a saved map on screen the refresh can wait for the page
+    if (saved) { setTimeout(() => page(0), 5000); return saved.map; }
     page(0);
     return null;
   }
@@ -8276,6 +8305,15 @@
     keys.slice(3).forEach((k) => delete nhLfCache[k]);
   }
 
+  // hobesman fork hook (theme/custom-early.js): swap a newer copy of the list in.
+  window.__nhForkLf = {
+    fresh: (url, rows) => {
+      if (nhLf.itemsUrl !== url || !nhLf.items || !Array.isArray(rows)) return;
+      nhLf.items = rows; nhLf.viewSig = ''; nhFf.dataSig = '';
+      NH3.schedule();
+    },
+  };
+
   function nhLfEnsureItems(libId) {
     const nat = nhLfNative();
     const key = nhLf.mode + '|' + libId + '|' + nat.fb + '|' + nat.ob + '|' + (nat.od ? 1 : 0);
@@ -8293,6 +8331,7 @@
         // items: limit=0 = unlimited; series: limit=0 returns ZERO rows, use a big cap
         const url = '/api/libraries/' + libId + '/' + (nhLf.mode === 'series' ? 'series?limit=100000' : 'items?limit=0') +
           '&filter=' + encodeURIComponent(nat.fb) + '&sort=' + encodeURIComponent(nat.ob) + '&desc=' + (nat.od ? 1 : 0);
+        nhLf.itemsUrl = url; // hobesman fork: the list cache (theme/custom-early.js) swaps in a fresher copy by URL
         fetch(url, { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' })
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
@@ -9227,6 +9266,11 @@
     nh3Cls(document.body, 'add', 'nh-ff-active');
   }
 
+  // hobesman fork: write text only when it differs. Any text write is a DOM change,
+  // and app.js's observer queues the next pass on those, so an unconditional write
+  // from a pass keeps the passes running nonstop (measured: 30 a second, idle).
+  function nhForkSetText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
+
   function nhLibFilter() {
     const m = location.pathname.match(/\/library\/([^/]+)\/(?:items|(series))\/?$/);
     if (!m || nhSettings.showRatings === false || nhRs.dead) {
@@ -9375,7 +9419,7 @@
         nhLfEnsureLibTotal(libId);
         const tp = toolbar.querySelector('p > span');
         const shown = tp ? ((tp.textContent.match(/[\d.,\s]+/) || ['…'])[0].trim() || '…') : '…';
-        cnt.textContent = shown + ' / ' + (nhLf.libTotal === null ? '…' : nhLf.libTotal);
+        nhForkSetText(cnt, shown + ' / ' + (nhLf.libTotal === null ? '…' : nhLf.libTotal)); // hobesman fork
       }
       nhLfRelease(vm);
       return;
@@ -9390,7 +9434,7 @@
     const needRs = !!(nhLf.filter || nhLf.who || nhLf.sorts.some((s) => s.d === 'rating'));
     const cmReady = nhCmItems();
     const needCm = !!(nhLf.filters.community || nhLf.sorts.some((s) => s.d === 'community'));
-    if (!nhLf.items || (needRs && !rsReady) || (needCm && !cmReady)) { cnt.textContent = '…'; return; } // native shelf stays until ready
+    if (!nhLf.items || (needRs && !rsReady) || (needCm && !cmReady)) { nhForkSetText(cnt, '…'); return; } // native shelf stays until ready
 
     // Build the composed view (full minified item objects, the same shape the
     // shelf fetches itself, so it can render them natively).
@@ -9491,7 +9535,7 @@
       nhLf.view = list.map((x) => x.e);
       nhLf.needReset = true;
     }
-    cnt.textContent = nhLf.view.length + ' / ' + nhLf.items.length;
+    nhForkSetText(cnt, nhLf.view.length + ' / ' + nhLf.items.length); // hobesman fork
 
     // ABS 3: its grid is fed by the Next server, so the composed list gets our own
     // grid in its place (nh3LfGrid), same cards, badges and play button.
@@ -14698,7 +14742,12 @@
     } else {
       const right = row.querySelector(':scope > div.flex-1');
       const desc = right && (right.querySelector(':scope > div.mt-6:has(> .default-style)') || right.querySelector(':scope > div.mt-6.flex.flex-col.gap-4'));
-      if (desc && box.nextElementSibling !== desc) desc.before(box);
+      // hobesman fork: the dates block and the report link hang right after this box
+      // (nhReportLink), so look past them. Asking for the description as the very
+      // next element made the two move each other on every pass, nonstop.
+      let next = box.nextElementSibling;
+      while (next && (next.id === 'nh-bd-dates' || next.id === 'nh-rp-link')) next = next.nextElementSibling;
+      if (desc && next !== desc) desc.before(box);
     }
   }
   // v2 section 2: an 800px cover over ABS's 400px one. ABS's stays underneath, so
@@ -15286,7 +15335,7 @@
     const tb = nh3Toolbar();
     return tb ? tb.nextElementSibling : null;
   }
-  const nh3Lf = { sig: '', shown: 0, list: null, mode: '', io: null };
+  const nh3Lf = { sig: '', list: null, mode: '', nodes: new Map(), cols: 0, rowH: 0, r0: 0, r1: 0, host: null, ro: null }; // hobesman fork: see nh3LfMore
   // The chips and the N / M count can be made before ABS draws its dropdowns, and
   // then land at the end of the toolbar (a second line). Keep them just before
   // the Filter & sort button: chips, count, button.
@@ -15304,8 +15353,8 @@
     nh3Cls(document.documentElement, 'remove', 'nh3-lf-on');
     const g = document.getElementById('nh3-lf-grid');
     if (g) g.remove();
-    nh3Lf.sig = ''; nh3Lf.list = null; nh3Lf.shown = 0;
-    if (nh3Lf.io) { try { nh3Lf.io.disconnect(); } catch (e) {} nh3Lf.io = null; }
+    nh3Lf.sig = ''; nh3Lf.list = null; nh3Lf.nodes.clear(); nh3Lf.r0 = nh3Lf.r1 = 0;
+    nhForkLfUnwatch(); // hobesman fork
   }
   function nh3LfCard(e, mode, lib) {
     const a = document.createElement('a');
@@ -15346,18 +15395,66 @@
     });
     return a;
   }
+  // hobesman fork: only the rows near the screen are in the page, the rest is padding,
+  // like ABS's own library grid. The grid used to keep every card scrolled past, and
+  // the browser re-checks all of them on any change in the page: with 1,080 of them
+  // one change cost ~170 ms (10 ms on ABS's own grid) and scrolling was solid work.
+  // Rows are all one height (fixed cover shape, one-line title and author).
+  const NH_FORK_ROWS = 3; // spare rows above and below the screen
   function nh3LfMore() {
     const g = document.getElementById('nh3-lf-grid');
-    if (!g || !nh3Lf.list) return;
+    const list = nh3Lf.list, host = g && g.parentElement;
+    if (!g || !list || !host) return;
     const inner = g.querySelector('.nh3-lf-cards');
     const lib = NH3.libId();
-    const end = Math.min(nh3Lf.list.length, nh3Lf.shown + 120);
-    const frag = document.createDocumentFragment();
-    for (let i = nh3Lf.shown; i < end; i++) frag.appendChild(nh3LfCard(nh3Lf.list[i], nh3Lf.mode, lib));
-    inner.appendChild(frag);
-    nh3Lf.shown = end;
-    const more = g.querySelector('.nh3-lf-sentinel');
-    if (more) more.style.display = nh3Lf.shown < nh3Lf.list.length ? '' : 'none';
+    const put = (from, to) => {
+      nh3Lf.nodes.forEach((el, i) => { if (i < from || i >= to) { el.remove(); nh3Lf.nodes.delete(i); } });
+      let ref = null;
+      for (let i = to - 1; i >= from; i--) {
+        let el = nh3Lf.nodes.get(i);
+        if (!el) { el = nh3LfCard(list[i], nh3Lf.mode, lib); nh3Lf.nodes.set(i, el); inner.insertBefore(el, ref); }
+        ref = el;
+      }
+    };
+    if (!nh3Lf.nodes.size) put(0, Math.min(list.length, 48));
+    for (let turn = 0; turn < 2; turn++) { // again only when the measured row changed
+      const cols = Math.max(1, getComputedStyle(inner).gridTemplateColumns.split(' ').length);
+      const at = [...nh3Lf.nodes.keys()].sort((x, y) => x - y);
+      const first = nh3Lf.nodes.get(at[0]), below = at.map((i) => nh3Lf.nodes.get(i)).find((el) => el.offsetTop > first.offsetTop);
+      if (!first || !below) return; // one row (or not laid out yet): nothing to leave out
+      const rowH = below.offsetTop - first.offsetTop;
+      const same = nh3Lf.cols === cols && Math.abs(nh3Lf.rowH - rowH) < 1;
+      if (!same) { nh3Lf.cols = cols; nh3Lf.rowH = rowH; }
+      const rows = Math.ceil(list.length / cols);
+      const above = host.getBoundingClientRect().top - inner.getBoundingClientRect().top;
+      const seen0 = Math.floor(above / nh3Lf.rowH), seen1 = Math.ceil((above + host.clientHeight) / nh3Lf.rowH);
+      // still covered with a row to spare: leave the page alone
+      if (same && nh3Lf.r1 && seen0 - 1 >= nh3Lf.r0 - (nh3Lf.r0 === 0 ? 1e9 : 0) && (seen1 + 1 <= nh3Lf.r1 || nh3Lf.r1 >= rows)) return;
+      const r0 = Math.max(0, Math.min(rows - 1, seen0 - NH_FORK_ROWS)), r1 = Math.min(rows, Math.max(r0 + 1, seen1 + NH_FORK_ROWS));
+      nh3Lf.r0 = r0; nh3Lf.r1 = r1;
+      put(r0 * cols, Math.min(list.length, r1 * cols));
+      inner.style.paddingTop = Math.round(r0 * nh3Lf.rowH) + 'px';
+      inner.style.paddingBottom = Math.round((rows - r1) * nh3Lf.rowH) + 'px';
+      if (same) return;
+    }
+  }
+  function nhForkLfUnwatch() {
+    if (nh3Lf.host) nh3Lf.host.removeEventListener('scroll', nhForkLfOnScroll);
+    if (nh3Lf.ro) nh3Lf.ro.disconnect();
+    nh3Lf.host = null; nh3Lf.ro = null;
+  }
+  let nhForkLfQueued = false;
+  function nhForkLfOnScroll() {
+    if (nhForkLfQueued) return;
+    nhForkLfQueued = true;
+    requestAnimationFrame(() => { nhForkLfQueued = false; nh3LfMore(); });
+  }
+  function nhForkLfWatch(host) {
+    if (nh3Lf.host === host) return;
+    nhForkLfUnwatch();
+    nh3Lf.host = host;
+    host.addEventListener('scroll', nhForkLfOnScroll, { passive: true });
+    try { nh3Lf.ro = new ResizeObserver(nhForkLfOnScroll); nh3Lf.ro.observe(host); } catch (e) {}
   }
   function nh3LfGrid(list, mode) {
     const host = nh3GridHost();
@@ -15375,18 +15472,16 @@
     if (!g) {
       g = document.createElement('div');
       g.id = 'nh3-lf-grid';
-      g.innerHTML = '<div class="nh3-lf-cards"></div><div class="nh3-lf-sentinel"></div>';
+      g.innerHTML = '<div class="nh3-lf-cards" style="overflow-anchor:none"></div>';
     }
     if (g.parentElement !== host) host.insertBefore(g, host.firstChild);
     g.querySelector('.nh3-lf-cards').textContent = '';
-    nh3Lf.sig = sig; nh3Lf.list = list; nh3Lf.mode = mode; nh3Lf.shown = 0;
+    nh3Lf.sig = sig; nh3Lf.list = list; nh3Lf.mode = mode;
+    nh3Lf.nodes.clear(); nh3Lf.r0 = nh3Lf.r1 = 0; // hobesman fork
+    const inner0 = g.querySelector('.nh3-lf-cards'); inner0.style.paddingTop = inner0.style.paddingBottom = '';
     host.scrollTop = 0;
     nh3LfMore();
-    if (nh3Lf.io) { try { nh3Lf.io.disconnect(); } catch (e) {} }
-    try {
-      nh3Lf.io = new IntersectionObserver((ents) => { if (ents.some((x) => x.isIntersecting)) nh3LfMore(); }, { root: host, rootMargin: '600px' });
-      nh3Lf.io.observe(g.querySelector('.nh3-lf-sentinel'));
-    } catch (e) {}
+    nhForkLfWatch(host); // hobesman fork
   }
 
   // The books of one series, minified list rows (title, authors, series, description,
