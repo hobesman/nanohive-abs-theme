@@ -27,7 +27,24 @@ filter, one for search, one for the carousel's readaloud badge), a small hook fo
 sort list cache, and a few performance
 fixes (see Performance).
 
-## Performance
+## Audiobookshelf 3
+
+On ABS 3 the page is upstream's `theme3`, with these performance changes (in
+`theme3/features.js`, marked `hobesman fork`, unless noted). `theme/custom.js` and the
+features it holds are ABS 2 only until they are ported. Measured on a 9,000-book library:
+
+- **Filter & sort book list** (`theme/custom-early.js`, the same cache as on ABS 2): downloaded
+  in pages of 500, so covers don't wait behind it (5.8 s at worst in one go, 0.4 s in pages), and
+  kept in the browser across visits and reloads. ABS 3 keeps its socket to itself, so the cache
+  listens to the socket's incoming messages to learn that a book changed. Not loaded ahead.
+- **Series badge data**: the finished map is kept in the browser per user and library, and
+  fetched again in the background after 6 hours or when a book was added or removed.
+- **Busy while idle**: the count beside Filter & sort was rewritten on every pass, and on book
+  pages narrower than 1024 px the details and the report link kept moving each other. Both kept
+  the theme's passes running nonstop (30 a second).
+- **Filtered library**: the theme's own grid only keeps the rows near the screen in the page.
+
+## Performance (Audiobookshelf 2)
 
 Big libraries loaded slowly through the theme (seconds, versus under one directly in ABS):
 
