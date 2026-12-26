@@ -119,6 +119,8 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
+          # gh would otherwise use the "upstream" remote, i.e. the original repo.
+          GH_REPO: ${{ github.repository }}
           RESULT: ${{ steps.merge.outputs.result }}
           UPSTREAM_SHA: ${{ steps.merge.outputs.upstream }}
           JOB_STATUS: ${{ job.status }}
