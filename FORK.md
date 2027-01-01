@@ -39,12 +39,12 @@ On ABS 3 the page is upstream's `theme3`, with these performance changes (in
   listens to the socket's incoming messages to learn that a book changed. Not loaded ahead.
 - **Series badge data**: the finished map is kept in the browser per user and library, and
   fetched again in the background after 6 hours or when a book was added or removed.
-- **Busy while idle**: the count beside Filter & sort was rewritten on every pass, and on book
-  pages narrower than 1024 px the details and the report link kept moving each other. Both kept
-  the theme's passes running nonstop (30 a second).
 - **Filtered library**: the theme's own grid only keeps the rows near the screen in the page.
-- **Browser tab**: the custom logo as the icon and the custom name in the title (`theme/custom.js`).
-  The ABS 2 theme did this; upstream's theme3 3.0.1 left it out.
+- **Browser tab**: the custom logo as the icon and the custom name in the title. The server writes
+  the icon into the page and also answers `/favicon.ico` with it (`fork/nh-fork.js`);
+  `theme/custom.js` keeps it up to date in an open page, tints it if that is switched on, and
+  does the title. The ABS 2 theme did this; upstream's theme3 leaves it out (3.5.1 changes the
+  installed app's icon only).
 
 ## Performance (Audiobookshelf 2)
 

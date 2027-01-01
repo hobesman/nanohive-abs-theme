@@ -329,4 +329,47 @@ async function search(r) {
   r.return(200, JSON.stringify(out));
 }
 
-export default { readaloud, search };
+/* ---------------- Browser tab icon ----------------
+   The logo an admin saved for this server (server-config.json, else NH_LOGO_URL),
+   as the tab icon, without waiting for a script:
+     iconLink  (js_set $nh_fork_icon)  the <link> written into ABS 3 pages. The ABS 2
+                                       theme writes its own (nh-early.js).
+     favicon   .../favicon.ico         the same logo for everything that asks for that
+                                       address and never reads the page.
+   No usable logo: no link, and /favicon.ico is ABS's own. */
+const LOGO_FILE = /^\/_nh\/(logo\.(png|svg|jpe?g|webp|gif|avif|ico))(\?[A-Za-z0-9=&._-]*)?$/;
+const LOGO_WEB = /^https?:\/\/[^\s"'<>\\]{1,2000}$/;
+const LOGO_TYPE = { png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif', ico: 'image/x-icon' };
+
+function savedLook(r) {
+  let c = {};
+  try { c = JSON.parse(fs.readFileSync('/data/nh/server-config.json', 'utf8')) || {}; } catch (e) {}
+  const logo = String((typeof c.logoUrl === 'string' ? c.logoUrl : r.variables.nh_fork_logo) || '').trim();
+  return { logo: LOGO_FILE.test(logo) || LOGO_WEB.test(logo) ? logo : '', tinted: c.colorizeLogo === true };
+}
+
+function iconLink(r) {
+  if (r.variables.nh_flavor !== 'v3') return '';
+  const s = savedLook(r);
+  if (!s.logo || s.tinted) return ''; // a tinted logo is drawn in the browser (theme/custom.js)
+  const href = s.logo.replace(/&/g, '&amp;');
+  return '<link id="nh-favicon" rel="icon" href="' + href + '" data-src="' + href + '">';
+}
+
+function favicon(r) {
+  const logo = savedLook(r).logo;
+  r.headersOut['Cache-Control'] = 'no-cache';
+  if (LOGO_WEB.test(logo)) return r.return(302, logo);
+  const m = LOGO_FILE.exec(logo);
+  if (m) {
+    try {
+      const img = fs.readFileSync('/data/nh/' + m[1]);
+      r.headersOut['Content-Type'] = LOGO_TYPE[m[2]];
+      r.headersOut['X-Content-Type-Options'] = 'nosniff';
+      return r.return(200, img);
+    } catch (e) {} // the file is gone: ABS's own
+  }
+  r.internalRedirect('@nh_fork_abs_icon');
+}
+
+export default { readaloud, search, iconLink, favicon };

@@ -24,7 +24,7 @@ RUN if [ "$NH_MINIFY" = "true" ]; then \
         printf '%-18s %s\n' "$f" "$(wc -c < "theme/$f") bytes"; \
       done; \
       # ABS 3 theme (theme3/, served at /_nh/v3/), same treatment.
-      for f in core.js pages.js app.js styles.js features.js reader.js; do \
+      for f in core.js pages.js app.js styles.js features.js player.js phone.js mine.js books.js reader.js; do \
         hdr=$(head -n 1 "theme3/$f" | sed 's|/\*||; s|\*/||; s|^ *||; s| *$||'); \
         printf '/* %s */\n' "$hdr" > "/tmp/banner3-$f"; \
         ./node_modules/.bin/esbuild "theme3/$f" --minify --target=es2020 --charset=utf8 --legal-comments=none --outfile="/tmp/min3-$f"; \
@@ -66,7 +66,7 @@ COPY fork/nh-fork.js /etc/nginx/njs/nh-fork.js
 # Every NH_* var below must match this filter or it will be left literal in the
 # generated config and the injected JSON will be invalid.
 ENV NGINX_ENVSUBST_FILTER="^(ABS_UPSTREAM|THEME_VERSION|NH_[A-Z0-9_]+)$" \
-    THEME_VERSION="core3.146.0_enh6.254.1_book1.64.0_early1.11.0_njs1.35.0_v3core0.6.1_v3app0.8.1_v3pages0.8.2_v3feat0.13.2_v3read1.1.0_v3str1.8.0"
+    THEME_VERSION="core3.152.2_enh6.263.1_book1.64.1_early1.11.0_njs1.37.1_v3core0.9.1_v3app0.9.2_v3pages0.9.6_v3feat0.22.1_v3player1.1.2_v3phone1.1.0_v3mine1.2.0_v3books1.0.0_v3read1.1.1_v3str2.3.0"
 
 # --- Default appearance. Each user can override any of these in the in-app
 # --- settings panel (gear icon); their choice is stored per-browser.

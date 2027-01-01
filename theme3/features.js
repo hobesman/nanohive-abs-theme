@@ -1,4 +1,4 @@
-/* NanoHive ABS 3 - Features  v0.13.2  (injected build) */
+/* NanoHive ABS 3 - Features  v0.22.1  (injected build) */
 
 /* Everything NanoHive adds on top of ABS 3 beyond the look: the settings panel,
    ratings, the Goodreads and Hardcover integrations, the home carousel, stats,
@@ -48,7 +48,10 @@
   function saveSettings() { NH3.save(); }
   function applySettings() { NH3.schedule(); }
   function nhForcePages() {
-    NH_PAGES_KEYS.forEach((k) => { if (Object.prototype.hasOwnProperty.call(uiServerSettings, k)) nhSettings[k] = uiServerSettings[k] !== false; });
+    NH_PAGES_KEYS.forEach((k) => {
+      if (NH3.pagesOwn.indexOf(k) >= 0 && uiServerSettings[k] !== false) return;
+      if (Object.prototype.hasOwnProperty.call(uiServerSettings, k)) nhSettings[k] = uiServerSettings[k] !== false;
+    });
   }
 
   // Strings: one merged table per language (i18n.js), English for anything missing.
@@ -276,16 +279,17 @@
   // ######## ported from ABS 2: toggles, theme and font buttons (lines 792-925) ########
   function createToggle(labelText, settingKey, invert) {
     const wrapper = document.createElement('div');
+    wrapper.__nhTog = [labelText, settingKey, invert, nhIsLocked(settingKey)]; // the panel redraws it when the lock changes
     // admin-locked feature: show a static note instead of a dead toggle
     if (nhIsLocked(settingKey)) {
-      wrapper.className = 'flex items-center py-2';
+      wrapper.className = 'nh-tgl flex items-center py-2';
       const T2 = nhGsT();
       wrapper.innerHTML = '<span class="nh-lock-chip">🔒</span><p class="pl-3 text-gray-500 text-sm">' + labelText + ' · ' + (T2.lockedNote || PANEL_T.en.lockedNote) + '</p>';
       return wrapper;
     }
-    wrapper.className = 'flex items-center py-2 cursor-pointer group';
+    wrapper.className = 'nh-tgl flex items-center py-2 cursor-pointer group';
 
-    const readTog = () => (invert ? nhSettings[settingKey] === false : !!nhSettings[settingKey]);
+    const readTog = () => (invert ? !nhSettings[settingKey] : !!nhSettings[settingKey]);
     const renderBtnClass = (checked) =>
       checked ? 'bg-success border-success justify-end' : 'bg-primary border-black-100 justify-start';
 
@@ -432,7 +436,8 @@
     }
     const ic = light ? 'dark_mode' : 'light_mode', say = light ? T.modeDark : T.modeLight, s = b.firstChild;
     if (s.textContent !== ic) s.textContent = ic;
-    if (b.title !== say) { b.title = say; b.setAttribute('aria-label', say); }
+    if (b.getAttribute('aria-label') !== say) b.setAttribute('aria-label', say);
+    nh3Tip(b);
     // the settings follow when the switch in the bar (or another device) is used
     const mb = document.getElementById('nh-mode-buttons'), sig = light ? 'l' : 'd';
     if (mb && mb.dataset.sig !== sig) {
@@ -444,20 +449,20 @@
   }
 
   // Icon sets (theme3/icons): each button shows its own drawings, whatever is on now.
-  const NH3_ICONSETS = ['classic', 'line', 'light', 'solid'];
+  const NH3_ICONSETS = ['classic', 'line', 'light', 'solid', 'duo', 'pixel', 'sketch', 'stamp'];
   function nh3IconButtons(host) {
     const T = panelT();
     if (!document.getElementById('nh3-iconsets')) {
       const st = document.createElement('style');
       st.id = 'nh3-iconsets';
-      st.textContent = NH3_ICONSETS.slice(1).map((k) => '@font-face{font-family:"NHP ' + k + '";src:url(/_nh/v3/icons/' + k + '.woff2) format("woff2");}').join('') +
+      st.textContent = NH3_ICONSETS.slice(1).map((k) => '@font-face{font-family:"NHP ' + k + '";src:url(/_nh/v3/icons/' + k + '.woff2?5) format("woff2");}').join('') +
         '#nh-icon-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}@media (max-width:640px){#nh-icon-buttons{grid-template-columns:repeat(2,minmax(0,1fr));}}' +
         '#nh-icon-buttons button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px 10px;border-radius:12px;cursor:pointer;font-size:.78rem;font-weight:600;color:var(--nh-text-2);background:var(--nh-rail);}' +
         '#nh-icon-buttons button.nh-picked,#nh-mode-buttons button.nh-picked{color:var(--nh-text-1);}' +
         '#nh-mode-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}' +
         '#nh-mode-buttons button{display:flex;align-items:center;justify-content:center;gap:8px;height:44px;cursor:pointer;font-size:.86rem;font-weight:600;color:var(--nh-text-2);background:var(--nh-rail);}' +
         '#nh-mode-buttons .material-symbols{font-size:20px;}' +
-        '@media (max-width:640px){#nh-icon-buttons i{font-size:19px !important;letter-spacing:5px !important;}}#nh-icon-buttons i{font-style:normal;font-size:23px;line-height:1;white-space:nowrap;letter-spacing:7px;margin-inline-end:-7px;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;}';
+        '@media (max-width:640px){#nh-icon-buttons i{font-size:19px !important;letter-spacing:5px !important;}}#nh-icon-buttons i{font-style:normal;font-weight:400;font-size:24px;line-height:1;white-space:nowrap;letter-spacing:7px;margin-inline-end:-7px;font-feature-settings:"liga";-webkit-font-smoothing:antialiased;}';
       document.head.appendChild(st);
     }
     host.innerHTML = '';
@@ -500,7 +505,7 @@
     const s = document.createElement('style');
     s.id = 'nh-panel-style';
     s.textContent = `
-      #nh-settings-panel { max-width: 1560px; margin: 0 auto; padding: 4px 12px 80px; }
+      #nh-settings-panel { max-width: 1280px; margin: 0 auto; padding: 4px 12px 80px; }
       /* Colours, themes, fonts and icons all show the picked one the same way: a ring in
          the accent with a small gap. Nothing grows, glows or jumps in front. */
       .nh-pick { outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .15s, transform .15s; }
@@ -510,27 +515,59 @@
       .nh-pick-tile { border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)) !important; border-radius: 10px; box-shadow: none !important; }
       .nh-pick-font { padding: 8px 16px; font-size: 0.875rem; background: var(--nh-rail, #120f0d); color: var(--nh-text-2, #d8cfc2); cursor: pointer; }
       .nh-pick-font.nh-picked { color: var(--nh-text-1, #f4eee2); }
-      /* Tabs (Pawel: the one long scroll got messy once the admin cards piled up).
-         Search suspends them (.nh-searching) so it can match across both tabs. */
-      #nh-ptabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
-      .nh-ptab { padding: 8px 20px; border-radius: 999px; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); background: transparent; color: var(--nh-muted-2, #9a9085); font-family: var(--nh-sans, system-ui); font-size: 0.9rem; cursor: pointer; transition: color .15s, background-color .15s, border-color .15s; }
-      .nh-ptab:hover { color: var(--nh-text-1, #f4eee2); }
-      .nh-ptab.nh-on { background: var(--nh-amber, #e0c27a); border-color: transparent; color: #14110d; font-weight: 600; }
-      #nh-settings-panel[data-nh-tab="look"]:not(.nh-searching) .nh-grid > *:not([data-nh-group="look"]),
-      #nh-settings-panel[data-nh-tab="home"]:not(.nh-searching) .nh-grid > *:not([data-nh-group="home"]),
-      #nh-settings-panel[data-nh-tab="book"]:not(.nh-searching) .nh-grid > *:not([data-nh-group="book"]),
-      #nh-settings-panel[data-nh-tab="feat"]:not(.nh-searching) .nh-grid > *:not([data-nh-group="feat"]),
-      #nh-settings-panel[data-nh-tab="admin"]:not(.nh-searching) .nh-grid > *:not([data-nh-group="admin"]) { display: none !important; }
-      #nh-settings-panel[data-nh-tab] .nh-sect { display: none; }
-      /* Tabs holding only two or three cards cap at two WIDER columns instead of
-         leaving the third one empty (Pawel); 340px floor keeps phones at one. */
-      #nh-settings-panel[data-nh-tab="look"]:not(.nh-searching) .nh-grid,
-      #nh-settings-panel[data-nh-tab="home"]:not(.nh-searching) .nh-grid,
-      #nh-settings-panel[data-nh-tab="book"]:not(.nh-searching) .nh-grid { columns: 340px 2; }
-      /* Administration is always three columns on desktop: defaults + switches,
-         Social, Sessions. Without the count cap the multicol balancer packs its
-         four cards into however many 340px tracks fit, which varies by window. */
-      #nh-settings-panel[data-nh-tab="admin"]:not(.nh-searching) .nh-grid { columns: 340px 3; }
+      /* One bar on top: the tabs on the left, the search on the right. It stays in view. */
+      #nh-settings-panel .nh-bar { position: sticky; top: 8px; z-index: 40; display: flex; align-items: center; gap: 12px; padding: 6px; margin: 18px 0 22px; border-radius: 16px; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); background: var(--nh-raised, #221e1a); box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+      #nh-ptabs { display: flex; gap: 4px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+      #nh-ptabs::-webkit-scrollbar { display: none; }
+      .nh-ptab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 11px; border: 0; background: transparent; color: var(--nh-text-2, #d8cfc2); font-family: var(--nh-sans, system-ui); font-size: 0.9rem; font-weight: 500; white-space: nowrap; cursor: pointer; transition: color .15s, background-color .15s; }
+      .nh-ptab .material-symbols { font-size: 1.2rem; }
+      .nh-ptab:hover { color: var(--nh-text-1, #f4eee2); background: var(--nh-amber-tint, rgba(224,194,122,0.12)); }
+      .nh-ptab:focus-visible { outline: 2px solid var(--nh-amber, #e0c27a); outline-offset: -2px; }
+      .nh-ptab.nh-on { background: var(--nh-amber, #e0c27a); color: #14110d; font-weight: 600; }
+      /* A tab is a set of columns, and every card has its place in one of them. */
+      #nh-settings-panel .nh-pane { display: none; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; align-items: start; }
+      #nh-settings-panel:not(.nh-searching) .nh-pane.nh-on, #nh-settings-panel.nh-searching .nh-pane.nh-found { display: grid; }
+      #nh-settings-panel .nh-pcol { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+      #nh-settings-panel .nh-pcol.nh-empty { display: none; }
+      #nh-settings-panel .nh-pane-h { display: none; grid-column: 1 / -1; margin: 6px 0 -6px; font-family: var(--nh-sans, system-ui); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--nh-muted-2, #9a9085); }
+      #nh-settings-panel.nh-searching .nh-pane-h { display: block; }
+      #nh-settings-panel.nh-searching .nh-pane { margin-bottom: 26px; }
+      #nh-settings-panel .nh-hit { background: var(--nh-amber-tint, rgba(224,194,122,0.14)); box-shadow: 0 0 0 6px var(--nh-amber-tint, rgba(224,194,122,0.14)); border-radius: 4px; }
+      /* A setting is one line: what it is on the left, the control on the right. */
+      #nh-settings-panel .nh-card .group:not(.nh-soc-row) { flex-direction: row-reverse; justify-content: space-between; gap: 16px; min-height: 44px; padding: 0 !important; }
+      #nh-settings-panel .nh-card .group:not(.nh-soc-row) > p { padding: 0 !important; margin: 0; font-size: 0.92rem; color: var(--nh-text-2, #d8cfc2) !important; }
+      #nh-settings-panel .nh-card .group > div { flex: none; display: flex; }
+      #nh-settings-panel .nh-card .group button:focus-visible { outline: 2px solid var(--nh-amber, #e0c27a); outline-offset: 2px; }
+      #nh-settings-panel .nh-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 4px 0; box-sizing: border-box; }
+      #nh-settings-panel .nh-row .nh-label { margin: 0; font-size: 0.92rem; font-weight: 400; color: var(--nh-text-2, #d8cfc2); letter-spacing: normal; }
+      #nh-settings-panel .nh-row input[type=number] { width: 84px; flex: none; text-align: center; padding: 8px 10px; }
+      #nh-settings-panel .nh-row > div { flex: 0 1 auto; min-width: 0; max-width: 62%; }
+      #nh-settings-panel .nh-row .nh-sel-btn { padding: 8px 12px; font-size: 0.88rem; }
+      #nh-settings-panel .nh-sel-chev { flex: none; width: 7px; height: 7px; margin: -4px 2px 0 4px; font-size: 0; border: solid var(--nh-muted-2, #9a9085); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+      #nh-settings-panel .nh-subhead.nh-plain { text-transform: none; letter-spacing: normal; font-size: 0.82rem; font-weight: 500; }
+      #nh-settings-panel .nh-lines > * + * { border-top: 1px solid var(--nh-hairline, rgba(255,255,255,0.07)); }
+      #nh-settings-panel .nh-lines > p.nh-hint { display: none; }
+      #nh-settings-panel .nh-dim { opacity: 0.42; pointer-events: none; }
+      #nh-settings-panel .nh-need { display: inline-flex; align-items: center; gap: 5px; margin: 6px 0 0; }
+      /* home rows: drag or arrows to order, the switch on the right */
+      #nh-settings-panel .nh-ho-wrap { margin: 0; }
+      #nh-settings-panel .nh-ho-item { gap: 8px; padding: 5px 12px 5px 4px; min-height: 46px; box-sizing: border-box; }
+      #nh-settings-panel .nh-ho-item.nh-drag { border-color: var(--nh-amber, #e0c27a); box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
+      #nh-settings-panel .nh-ho-item.nh-ho-off .nh-ho-name { opacity: 0.5; }
+      #nh-settings-panel .nh-ho-name { font-size: 0.92rem; }
+      #nh-settings-panel .nh-ho-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; color: var(--nh-muted-2, #9a9085); cursor: grab; touch-action: none; user-select: none; }
+      #nh-settings-panel .nh-ho-btn { width: 30px; height: 30px; }
+      #nh-settings-panel .nh-ho-sw { flex: none; width: 40px; margin-left: 6px; display: inline-flex; }
+      #nh-settings-panel .nh-ho-reset { margin-top: 8px; min-height: 32px; }
+      /* book links: small pills, the long foreign list folded */
+      #nh-booksites .nh-bs-list { display: flex !important; flex-wrap: wrap; gap: 8px !important; }
+      #nh-booksites .nh-bs-check { min-height: 34px; padding: 0 13px !important; border-radius: 999px; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); transition: background-color .15s, border-color .15s; }
+      #nh-booksites .nh-bs-check input { position: absolute; opacity: 0; width: 1px !important; height: 1px !important; }
+      #nh-booksites .nh-bs-check:hover { border-color: var(--nh-amber, #e0c27a); }
+      #nh-booksites .nh-bs-check:has(input:checked) { background: var(--nh-amber-tint, rgba(224,194,122,0.16)); border-color: var(--nh-amber, #e0c27a); color: var(--nh-text-1, #f4eee2); }
+      #nh-booksites .nh-bs-check:has(input:focus-visible) { outline: 2px solid var(--nh-amber, #e0c27a); outline-offset: 2px; }
+      #nh-booksites details { margin-top: 14px; }
+      #nh-booksites summary { cursor: pointer; margin: 0 0 8px !important; }
       /* two per-user switches: ranking time and books, icon + toggle each.
          One column always - two cells per row never fit a folded roster. The
          name yields (ellipsis), the switch cells never wrap or shrink. */
@@ -544,13 +581,11 @@
       @media (min-width: 768px) {
         .configContent.nh-panel-wide { width: calc(100% - 200px) !important; margin-left: 200px !important; }
       }
-      #nh-settings-panel .nh-head { margin-bottom: 30px; }
       #nh-settings-panel .nh-head h1 { font-family: var(--nh-serif); font-size: 2rem; font-weight: 600; color: var(--nh-amber); margin: 0; }
       #nh-settings-panel .nh-head p { color: var(--nh-muted, #9a9085); font-size: 0.95rem; margin: 6px 0 0; }
-      #nh-settings-panel .nh-grid { column-width: 340px; column-gap: 22px; }
       /* readability: a filter box in the header, calmer card rhythm */
-      #nh-settings-panel .nh-psearch-wrap { position: relative; margin-top: 16px; max-width: 420px; }
-      #nh-settings-panel .nh-psearch-wrap input { width: 100%; box-sizing: border-box; padding: 10px 34px 10px 38px; border-radius: 999px; border: 1px solid var(--nh-hairline, rgba(255,255,255,0.12)); background: rgba(0,0,0,0.25); color: var(--nh-text-1, #f4eee2); font-family: var(--nh-sans, system-ui); font-size: 0.9rem; }
+      #nh-settings-panel .nh-psearch-wrap { position: relative; flex: none; width: 240px; }
+      #nh-settings-panel .nh-psearch-wrap input { width: 100%; box-sizing: border-box; padding: 10px 34px 10px 38px; border-radius: 11px; border: 1px solid var(--nh-hairline, rgba(255,255,255,0.12)); background: rgba(0,0,0,0.25); color: var(--nh-text-1, #f4eee2); font-family: var(--nh-sans, system-ui); font-size: 0.9rem; }
       #nh-settings-panel .nh-psearch-wrap input:focus { outline: none; border-color: var(--nh-amber, #e0c27a); }
       #nh-settings-panel .nh-psearch-wrap input::-webkit-search-cancel-button { display: none; }
       #nh-settings-panel .nh-psearch-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 1.15rem; color: var(--nh-muted-2, #9a9085); pointer-events: none; }
@@ -558,8 +593,8 @@
       #nh-settings-panel #nh-psearch-x:hover { color: var(--nh-text-1, #f4eee2); }
       #nh-settings-panel .nh-psearch-none { display: none; color: var(--nh-muted-2, #9a9085); font-size: 0.9rem; margin: 14px 0 0; }
       #nh-settings-panel .nh-card-title { display: flex; align-items: center; gap: 8px; }
-      #nh-settings-panel .nh-card { background: var(--nh-raised, #221e1a); border: 1px solid var(--nh-hairline, rgba(255,255,255,0.06)); border-radius: 18px; padding: 24px 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.30); width: 100%; box-sizing: border-box; margin-bottom: 24px; break-inside: avoid; -webkit-column-break-inside: avoid; }
-      #nh-settings-panel .nh-card-title { font-family: var(--nh-serif); color: var(--nh-amber); font-size: 1.15rem; font-weight: 600; margin: 0 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--nh-hairline, rgba(255,255,255,0.08)); }
+      #nh-settings-panel .nh-card { background: var(--nh-raised, #221e1a); border: 1px solid var(--nh-hairline, rgba(255,255,255,0.06)); border-radius: 18px; padding: 24px 26px; box-shadow: 0 8px 24px rgba(0,0,0,0.30); width: 100%; box-sizing: border-box; }
+      #nh-settings-panel .nh-card-title { font-family: var(--nh-serif); color: var(--nh-amber); font-size: 1.15rem; font-weight: 600; margin: 0 0 12px; }
       #nh-settings-panel .nh-field { margin-bottom: 20px; }
       #nh-settings-panel .nh-field:last-child { margin-bottom: 0; }
       #nh-settings-panel .nh-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--nh-text-3, #cfc6ba); margin-bottom: 7px; letter-spacing: 0.01em; }
@@ -590,8 +625,6 @@
       #nh-settings-panel .nh-cm-mt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #nh-settings-panel .nh-cm-ma { flex: none; color: var(--nh-muted-2, #9a9085); font-size: 0.8rem; }
       #nh-settings-panel .nh-cm-code { margin: 6px 0 0; padding: 10px 12px; background: rgba(0,0,0,0.3); border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); border-radius: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; color: var(--nh-text-1, #f4eee2); white-space: pre; overflow-x: auto; user-select: all; }
-      /* explicit column breaks - the balancer must not re-decide placement */
-      #nh-settings-panel:not(.nh-searching) .nh-grid > .nh-card[data-nh-break] { break-before: column; }
       /* "?" hint popovers: the little button rides its label, the text drops
          down on click */
       .nh-qm { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-left: 7px; vertical-align: 1px; border-radius: 50%; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.2)); background: transparent; color: var(--nh-muted-2, #9a9085); font-size: 0.7rem; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
@@ -604,7 +637,6 @@
       .nh-hc-miss-row { display: block; font-size: 0.85rem; color: var(--nh-text-2, #d8cfc2); padding: 2px 0; text-decoration: none; }
       .nh-hc-miss-row:hover { color: var(--nh-amber, #e0c27a); }
       /* the three import sources, small caps above the CSV button */
-      .nh-imp-srcs { font-family: var(--nh-sans, system-ui); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nh-muted-2, #9a9085); margin: 0 0 8px; }
       #nh-settings-panel .nh-upload-btn { background: rgba(255,255,255,0.06); border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); border-radius: 10px; padding: 9px 16px; color: var(--nh-text-1, #f4eee2); font-size: 0.86rem; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
       #nh-settings-panel .nh-upload-btn:hover { background: var(--nh-amber-tint, rgba(224,194,122,0.14)); border-color: var(--nh-amber); }
       #nh-settings-panel .nh-subhead { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--nh-muted, #9a9085); margin: 4px 0 6px; }
@@ -617,6 +649,32 @@
       #nh-settings-modal .nh-modal-close { background: none; border: none; color: var(--nh-text-2, #d8cfc2); font-size: 1.8rem; cursor: pointer; padding: 4px 12px; border-radius: 8px; line-height: 1; }
       #nh-settings-modal .nh-modal-close:hover { background: rgba(255,255,255,0.1); }
       #nh-settings-modal .nh-modal-body { flex: 1; overflow-y: auto; padding: 0 24px 32px; }
+      @media (max-width: 760px) {
+        #nh-settings-panel .nh-bar { flex-direction: column; align-items: stretch; gap: 6px; }
+        #nh-settings-panel .nh-bar .nh-psearch-wrap { width: 100%; }
+        #nh-settings-panel .nh-card { padding: 18px 16px; }
+        .nh-ptab { padding: 0 13px; }
+        #nh-settings-panel { padding: 0 0 40px; }
+        #nh-settings-panel .nh-head h1 { font-size: 1.5rem; }
+        #nh-settings-modal .nh-modal-body { padding: 0 12px 20px; }
+        /* narrow: the arrows do the ordering, the name gets the room */
+        #nh-settings-panel .nh-ho-grip { display: none; }
+        #nh-settings-panel .nh-ho-item { padding-left: 12px; gap: 6px; }
+        #nh-settings-panel .nh-ho-name { white-space: normal; line-height: 1.25; }
+      }
+      /* phones: the whole screen, the X beside the title and later beside the tabs */
+      @media (max-width: 640px) {
+        #nh-settings-modal { align-items: stretch; }
+        #nh-settings-modal .nh-modal-container { width: 100%; max-width: none; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding-top: env(safe-area-inset-top); }
+        #nh-settings-modal .nh-modal-close-row { position: absolute; z-index: 50; top: calc(env(safe-area-inset-top) + 9px); inset-inline-end: 10px; padding: 0; }
+        #nh-settings-modal .nh-modal-close { width: 44px; height: 44px; padding: 0; }
+        #nh-settings-modal .nh-head { padding: 16px 48px 0 4px; }
+        #nh-settings-modal .nh-head h1 { font-size: 1.4rem; }
+        #nh-settings-modal .nh-head p { font-size: 0.85rem; }
+        #nh-settings-modal .nh-bar { top: 4px; margin: 14px 0 16px; }
+        #nh-settings-modal #nh-ptabs { margin-inline-end: 44px; }
+        #nh-settings-modal .nh-modal-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+      }
     `;
     document.head.appendChild(s);
   }
@@ -895,6 +953,9 @@
 
 
   // ######## ported from ABS 2: settings panel (lines 1534-2876) ########
+  let nhPanelTab = 'look'; // the panel is rebuilt now and then: stay on the tab
+  function nhOwnSaved() { try { return JSON.parse(localStorage.getItem('nh-settings:' + NH3.uid) || '{}') || {}; } catch (e) { return {}; } }
+
   function createCustomizationsPanel(configPage, hideBranding = false, isConfigPage = false) {
     injectPanelStyles();
 
@@ -918,36 +979,18 @@
       <div class="nh-head">
         <h1>${T.title}</h1>
         <p>${T.subtitle}</p>
+      </div>
+      <div class="nh-bar">
+        <div id="nh-ptabs" role="tablist"></div>
         <div class="nh-psearch-wrap">
           <span class="material-symbols nh-psearch-ico">search</span>
-          <input type="search" id="nh-psearch" placeholder="${T.pSearch || PANEL_T.en.pSearch}" autocomplete="off">
+          <input type="search" id="nh-psearch" placeholder="${T.pSearch}" aria-label="${T.pSearch}" autocomplete="off">
           <button type="button" id="nh-psearch-x" aria-label="clear">×</button>
         </div>
-        <p class="nh-psearch-none" id="nh-psearch-none">${T.pSearchNone || PANEL_T.en.pSearchNone}</p>
       </div>
+      <p class="nh-psearch-none" id="nh-psearch-none">${T.pSearchNone}</p>
 
       <div class="nh-grid">
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.branding}</h2>
-          <div class="nh-field">
-            <label class="nh-label">${T.appName}</label>
-            <p class="nh-hint">${T.appNameHint}</p>
-            <input type="text" id="nh-in-name" placeholder="audiobookshelf" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
-          </div>
-          <div class="nh-field" id="nh-tog-text"></div>
-          <div class="nh-field">
-            <label class="nh-label">${T.logoUrl}</label>
-            <p class="nh-hint">${T.logoHint}</p>
-            <input type="text" id="nh-in-logo" placeholder="https://... ${T.logoOr || 'or'} /_nh/logo.png" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false">
-            <div id="nh-logo-upload-row" style="display:none; align-items:center; gap:10px; margin-top:10px;">
-              <input type="file" id="nh-in-logo-file" accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif,image/avif,image/x-icon" style="display:none">
-              <button type="button" id="nh-logo-upload-btn" class="nh-upload-btn">${T.logoUpload || 'Upload from device…'}</button>
-              <span id="nh-logo-upload-status" class="nh-hint" style="margin:0;"></span>
-            </div>
-          </div>
-          <div class="nh-field" id="nh-tog-colorize"></div>
-        </section>
 
         <section class="nh-card">
           <h2 class="nh-card-title">${T.colour}</h2>
@@ -966,6 +1009,22 @@
             <div id="nh-theme-buttons"></div>
           </div>
           <div class="nh-divider"></div>
+          <div id="nh-tog-covercolors"></div>
+          <p class="nh-hint">${T.ccHint}</p>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.bgCard}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-bg"></div>
+            <div id="nh-tog-bgmove" data-nh-needs="bg"></div>
+            <p class="nh-hint">${T.bgMoveHint}</p>
+            <div id="nh-tog-trans"></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.fontIcons}</h2>
           <div class="nh-field">
             <label class="nh-label">${T.mainFont}</label>
             <div id="nh-font-buttons"></div>
@@ -975,124 +1034,182 @@
             <label class="nh-label">${T.icLabel}</label>
             <div id="nh-icon-buttons"></div>
           </div>
-          <div class="nh-divider"></div>
-          <div class="nh-field" id="nh-tog-covercolors"></div>
-          <p class="nh-hint">${T.ccHint}</p>
         </section>
 
         <section class="nh-card">
-          <h2 class="nh-card-title">${T.homeCar}</h2>
+          <h2 class="nh-card-title">${T.mkCard}</h2>
+          <div id="nh-marks-ui"></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.brandCard}</h2>
           <div class="nh-field">
-            <label class="nh-label">${T.carousel}</label>
-            <p class="nh-hint">${T.carouselHint}</p>
-            <input type="number" id="nh-in-carousel" min="0" step="5">
+            <label class="nh-label">${T.appName}</label>
+            <p class="nh-hint">${T.appNameHint}</p>
+            <input type="text" id="nh-in-name" placeholder="audiobookshelf" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other">
           </div>
-          <div class="nh-field" id="nh-tog-customseries"></div>
-          <div class="nh-field" id="nh-tog-seriescards"></div>
-          <div class="nh-field" id="nh-tog-herocarousel"></div>
-          <div class="nh-field"><label class="nh-label" id="nh-cr-label"></label><div id="nh-sel-crmode"></div></div>
           <div class="nh-field">
-            <label class="nh-label">${T.seriesCount}</label>
-            <p class="nh-hint">${T.seriesCountHint}</p>
-            <input type="number" id="nh-in-series-count" min="1" max="50" step="1">
-          </div>
-          <div class="nh-divider"></div>
-          <div class="nh-subhead">${T.hideShelves}</div>
-          <div id="nh-togs-home" class="nh-toggle-group"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.sidebar}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.sidebarHint}</p>
-          <div id="nh-togs-rail" class="nh-toggle-group"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.bookPage || PANEL_T.en.bookPage}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.ratingsHint || PANEL_T.en.ratingsHint}</p>
-          <div class="nh-field" id="nh-tog-ratings"></div>
-          <div class="nh-divider"></div>
-          <div class="nh-subhead">${T.ssLabel || PANEL_T.en.ssLabel}</div>
-          <p class="nh-hint" style="margin-top:0;">${T.ssHint || PANEL_T.en.ssHint}</p>
-          <div class="nh-field"><div id="nh-sel-starstep"></div></div>
-          <div class="nh-divider"></div>
-          <div class="nh-subhead">${T.rlLabel || PANEL_T.en.rlLabel}</div>
-          <p class="nh-hint" style="margin-top:0;">${T.rlHint || PANEL_T.en.rlHint}</p>
-          <div id="nh-rating-libs" class="nh-toggle-group"></div>
-          <div class="nh-divider"></div>
-          <div class="nh-subhead">${T.impLabel || PANEL_T.en.impLabel}</div>
-          <p class="nh-hint" style="margin-top:0;">${T.impHint || PANEL_T.en.impHint}</p>
-          <div class="nh-field" id="nh-imp-mount"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">Hardcover</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.hcHint || PANEL_T.en.hcHint}</p>
-          <div class="nh-field">
-            <label class="nh-label">${T.hcKeyLbl || PANEL_T.en.hcKeyLbl}</label>
-            <div style="display:flex; gap:10px; align-items:center;">
-              <input type="password" id="nh-hc-key" placeholder="Bearer eyJ..." autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="flex:1;">
-              <button type="button" id="nh-hc-save" class="nh-upload-btn">${T.sdSave || PANEL_T.en.sdSave}</button>
+            <label class="nh-label">${T.logoUrl}</label>
+            <p class="nh-hint">${T.logoHint}</p>
+            <input type="text" id="nh-in-logo" placeholder="https://... ${T.logoOr || 'or'} /_nh/logo.png" autocomplete="off" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" spellcheck="false">
+            <div id="nh-logo-upload-row" style="display:none; align-items:center; gap:10px; margin-top:10px;">
+              <input type="file" id="nh-in-logo-file" accept="image/png,image/svg+xml,image/jpeg,image/webp,image/gif,image/avif,image/x-icon" style="display:none">
+              <button type="button" id="nh-logo-upload-btn" class="nh-upload-btn">${T.logoUpload || 'Upload from device…'}</button>
+              <span id="nh-logo-upload-status" class="nh-hint" style="margin:0;"></span>
             </div>
           </div>
-          <div class="nh-field" id="nh-tog-hcsync"></div>
-          <div class="nh-field" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <button type="button" id="nh-hc-all" class="nh-upload-btn">${T.hcPushAll || PANEL_T.en.hcPushAll}</button>
-            <button type="button" id="nh-hc-diff" class="nh-upload-btn">${T.hcPushDiff || PANEL_T.en.hcPushDiff}</button>
-            <button type="button" id="nh-hc-import" class="nh-upload-btn">${T.hcImport || PANEL_T.en.hcImport}</button>
+          <div class="nh-lines"><div id="nh-tog-text"></div><div id="nh-tog-colorize"></div></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.homeRows}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.homeRowsHint}</p>
+          <div id="nh-home-rows"></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.heroCarousel}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-herocarousel"></div>
+            <div class="nh-row" data-nh-needs="hero"><label class="nh-label" for="nh-in-carousel">${T.carousel}</label><p class="nh-hint">${T.carouselHint}</p><input type="number" id="nh-in-carousel" min="0" step="5"></div>
+            <div class="nh-row"><label class="nh-label" id="nh-cr-label"></label><div id="nh-sel-crmode"></div></div>
+            <div id="nh-tog-goal"></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.rsCard}</h2>
+          <div data-nh-needs="stack">
+            <div class="nh-lines">
+              <div id="nh-tog-customseries"></div>
+              <div class="nh-row" data-nh-needs="rs"><label class="nh-label" for="nh-in-series-count">${T.seriesCount}</label><p class="nh-hint">${T.seriesCountHint}</p><input type="number" id="nh-in-series-count" min="1" max="50" step="1"></div>
+            </div>
+          </div>
+          <button type="button" id="nh-need-stack" class="nh-cm-link nh-need" style="display:none;"><span class="material-symbols" aria-hidden="true">arrow_forward</span>${T.seriesCards}</button>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.sideStart}</h2>
+          <div class="nh-row"><label class="nh-label">${T.spTitle}</label><p class="nh-hint">${T.spHint}</p><div id="nh-sel-startpage"></div></div>
+          <div class="nh-divider"></div>
+          <div class="nh-subhead">${T.sidebar}</div>
+          <div id="nh-togs-rail" class="nh-lines"></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.searchFilters}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-gsearch"></div>
+            <p class="nh-hint">${T.gsHint}</p>
+            <div id="nh-tog-modernfilters"></div>
+            <p class="nh-hint">${T.mfHint}</p>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.apCard}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-keepspeed"></div>
+            <p class="nh-hint">${T.ksHint}</p>
+            <div class="nh-row"><label class="nh-label">${T.gbLabel}</label><p class="nh-hint">${T.gbHint}</p><div id="nh-sel-back"></div></div>
+            <div id="nh-tog-autoplay"></div>
+            <p class="nh-hint">${T.apHint}</p>
+            <div id="nh-tog-finishedtools"></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.coversCard}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-versions"></div>
+            <p class="nh-hint">${T.vrHint}</p>
+            <div id="nh-tog-seriescards"></div>
+            <div id="nh-tog-seriesprogress"></div>
+            <p class="nh-hint">${T.sprHint}</p>
+            <div class="nh-row"><label class="nh-label">${T.scmTitle}</label><p class="nh-hint">${T.scmHint}</p><div id="nh-sel-seriescover"></div></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.bsCard}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.bsHint}</p>
+          <div class="nh-field" id="nh-booksites"></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.starsCard}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-ratings"></div>
+            <p class="nh-hint">${T.ratingsHint}</p>
+            <div id="nh-tog-cardstars" data-nh-needs="ratings"></div>
+            <div class="nh-row" data-nh-needs="ratings"><label class="nh-label">${T.ssLabel}</label><p class="nh-hint">${T.ssHint}</p><div id="nh-sel-starstep"></div></div>
+          </div>
+          <div data-nh-needs="ratings">
+            <div class="nh-divider"></div>
+            <div class="nh-subhead">${T.rlLabel}</div>
+            <p class="nh-hint" style="margin-top:0;">${T.rlHint}</p>
+            <div id="nh-rating-libs" class="nh-lines"></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.impLabel}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.impHint}</p>
+          <div class="nh-field" id="nh-imp-mount" data-nh-needs="ratings"></div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.shareCard}</h2>
+          <div class="nh-lines">
+            <div id="nh-tog-familystats"></div>
+            <p class="nh-hint">${T.fsHint}</p>
+            <div id="nh-tog-sharereading"></div>
+            <p class="nh-hint">${T.srHint}</p>
+            <div id="nh-tog-shareratings"></div>
+            <div id="nh-tog-ratingname" data-nh-needs="shareratings"></div>
+          </div>
+        </section>
+
+        <section class="nh-card">
+          <h2 class="nh-card-title">${T.hcTitle || PANEL_T.en.hcTitle}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.hcHint}</p>
+          <div class="nh-field">
+            <label class="nh-label" for="nh-hc-key">${T.hcKeyLbl}</label>
+            <div style="display:flex; gap:10px; align-items:center;">
+              <input type="password" id="nh-hc-key" placeholder="Bearer eyJ..." autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other" style="flex:1;">
+              <button type="button" id="nh-hc-save" class="nh-upload-btn">${T.sdSave}</button>
+            </div>
+          </div>
+          <div data-nh-needs="hc">
+            <div id="nh-tog-hcsync"></div>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+              <button type="button" id="nh-hc-all" class="nh-upload-btn">${T.hcPushAll}</button>
+              <button type="button" id="nh-hc-diff" class="nh-upload-btn">${T.hcPushDiff}</button>
+              <button type="button" id="nh-hc-import" class="nh-upload-btn">${T.hcImport}</button>
+            </div>
           </div>
           <span class="nh-rt-status" id="nh-hc-status"></span>
           <div id="nh-hc-miss"></div>
         </section>
 
         <section class="nh-card">
-          <h2 class="nh-card-title">${T.searchCard || PANEL_T.en.searchCard}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.gsHint || PANEL_T.en.gsHint}</p>
-          <div class="nh-field" id="nh-tog-gsearch"></div>
+          <h2 class="nh-card-title">${T.grTitle || PANEL_T.en.grTitle}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.grHint || PANEL_T.en.grHint}</p>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" id="nh-gr-new" class="nh-upload-btn">${T.grNew || PANEL_T.en.grNew}</button>
+            <button type="button" id="nh-gr-all" class="nh-upload-btn">${T.grAll || PANEL_T.en.grAll}</button>
+          </div>
+          <span class="nh-rt-status" id="nh-gr-status"></span>
         </section>
 
         <section class="nh-card">
-          <h2 class="nh-card-title">${T.bsCard || PANEL_T.en.bsCard}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.bsHint || PANEL_T.en.bsHint}</p>
-          <div class="nh-field" id="nh-booksites"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.fsCard || PANEL_T.en.fsCard}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.fsHint || PANEL_T.en.fsHint}</p>
-          <div class="nh-field" id="nh-tog-familystats"></div>
-          <div class="nh-divider"></div>
-          <p class="nh-hint" style="margin-top:0;">${T.srHint || PANEL_T.en.srHint}</p>
-          <div class="nh-field" id="nh-tog-sharereading"></div>
-          <div class="nh-field" id="nh-tog-ratingname"></div>
-          <div class="nh-field" id="nh-tog-shareratings"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.apCard || PANEL_T.en.apCard}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.apHint || PANEL_T.en.apHint}</p>
-          <div class="nh-field" id="nh-tog-autoplay"></div>
-          <div class="nh-field" id="nh-tog-finishedtools"></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.spTitle || PANEL_T.en.spTitle}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.spHint || PANEL_T.en.spHint}</p>
-          <div class="nh-field"><div id="nh-sel-startpage"></div></div>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.scmTitle || PANEL_T.en.scmTitle}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.scmHint || PANEL_T.en.scmHint}</p>
-          <div class="nh-field"><div id="nh-sel-seriescover"></div></div>
-          <div class="nh-field" id="nh-tog-seriesprogress"></div>
-          <p class="nh-hint">${T.sprHint || PANEL_T.en.sprHint}</p>
-        </section>
-
-        <section class="nh-card">
-          <h2 class="nh-card-title">${T.mfTitle || PANEL_T.en.mfTitle}</h2>
-          <p class="nh-hint" style="margin-top:0;">${T.mfHint || PANEL_T.en.mfHint}</p>
-          <div class="nh-field" id="nh-tog-modernfilters"></div>
+          <h2 class="nh-card-title">${T.sgTitle || PANEL_T.en.sgTitle}</h2>
+          <p class="nh-hint" style="margin-top:0;">${T.sgHint || PANEL_T.en.sgHint}</p>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+            <button type="button" id="nh-sg-new" class="nh-upload-btn">${T.grNew || PANEL_T.en.grNew}</button>
+            <button type="button" id="nh-sg-all" class="nh-upload-btn">${T.grAll || PANEL_T.en.grAll}</button>
+          </div>
+          <span class="nh-rt-status" id="nh-sg-status"></span>
         </section>
 
       </div>
@@ -1100,6 +1217,9 @@
 
     configPage.appendChild(panel);
 
+    ['gr', 'sg'].forEach((k) => ['new', 'all'].forEach((w) => {
+      panel.querySelector('#nh-' + k + '-' + w).addEventListener('click', () => nhGrStart(k, w === 'new', panel.querySelector('#nh-' + k + '-status')));
+    }));
     renderThemeButtons(panel.querySelector('#nh-theme-buttons'));
     renderFontButtons(panel.querySelector('#nh-font-buttons'));
     nh3IconButtons(panel.querySelector('#nh-icon-buttons'));
@@ -1108,42 +1228,20 @@
     panel.querySelector('#nh-tog-text').appendChild(createToggle(T.showAppName, 'showLogoText'));
     panel.querySelector('#nh-tog-colorize').appendChild(createToggle(T.colorizeLogo, 'colorizeLogo'));
 
-    const railTogs = panel.querySelector('#nh-togs-rail');
-    railTogs.appendChild(createToggle(T.hideSeries, 'hideRailSeries'));
-    railTogs.appendChild(createToggle(T.hideCollections, 'hideRailCollections'));
-    railTogs.appendChild(createToggle(T.hideAuthors, 'hideRailAuthors'));
-    railTogs.appendChild(createToggle(T.hideNarrators, 'hideRailNarrators'));
-    railTogs.appendChild(createToggle(T.hideStats, 'hideRailStats'));
+    panel.querySelector('#nh-tog-bg').appendChild(createToggle(T.bgBlur, 'cinematicBg'));
+    panel.querySelector('#nh-tog-bgmove').appendChild(createToggle(T.bgMove, 'bgMotion'));
+    panel.querySelector('#nh-tog-trans').appendChild(createToggle(T.pgTransitions, 'pageTransitions'));
 
-    const homeTogs = panel.querySelector('#nh-togs-home');
-    homeTogs.appendChild(createToggle(T.hideRecentlyAdded, 'hideHomeRecentlyAdded'));
-    homeTogs.appendChild(createToggle(T.hideRecentSeries, 'hideHomeRecentSeries'));
-    const csTog = createToggle(T.hideContinueSeries, 'hideHomeContinueSeries');
-    homeTogs.appendChild(csTog);
-    homeTogs.appendChild(createToggle(T.hideListenAgain, 'hideHomeListenAgain'));
-    homeTogs.appendChild(createToggle(T.hideDiscover, 'hideHomeDiscover'));
-    homeTogs.appendChild(createToggle(T.hideNewestAuthors, 'hideHomeNewAuthors'));
-    // Inverted: showRateFinished is a show* key, but every row in this group means
-    // "on = hidden", and each section listed under Home section order needs its
-    // switch here rather than somewhere else in the panel.
-    homeTogs.appendChild(createToggle(T.rfHide || PANEL_T.en.rfHide, 'showRateFinished', true));
-    homeTogs.appendChild(createToggle(T.amfHide || PANEL_T.en.amfHide, 'showMarkFinished', true));
-    // Up next stands in for ABS's Continue Series (the same books), so hiding it must not
-    // bring that row back. Both switches move together; Continue Series can be shown after.
-    const unTog = createToggle(T.unHide, 'showUpNext', true);
-    unTog.addEventListener('click', () => {
-      if (nhIsLocked('showUpNext') || nhIsLocked('hideHomeContinueSeries')) return;
-      const hide = nhSettings.showUpNext !== false; // runs before the switch's own handler
-      nhSettings.hideHomeContinueSeries = hide;
-      const b = csTog.querySelector('button');
-      if (b) b.className = 'border rounded-full flex items-center ' + (hide ? 'bg-success border-success justify-end' : 'bg-primary border-black-100 justify-start');
-    }, true);
-    homeTogs.appendChild(unTog);
-    homeTogs.appendChild(createToggle(T.goHide, 'showGoal', true));
-    nhHomeOrderUI(homeTogs);
+    // stored as hide*, shown the right way round: on = in the menu
+    const railTogs = panel.querySelector('#nh-togs-rail');
+    [[T.spViewSeries, 'hideRailSeries'], [T.spViewCollections, 'hideRailCollections'], [T.spViewAuthors, 'hideRailAuthors'],
+      [T.rowNarrators, 'hideRailNarrators'], [T.rowStats, 'hideRailStats']].forEach((o) => railTogs.appendChild(createToggle(o[0], o[1], true)));
+
+    nhHomeOrderUI(panel.querySelector('#nh-home-rows'));
+    panel.querySelector('#nh-tog-goal').appendChild(createToggle(T.goTitle.replace('{0}', new Date().getFullYear()), 'showGoal'));
 
     panel.querySelector('#nh-tog-ratings').appendChild(createToggle(T.ratingsToggle || PANEL_T.en.ratingsToggle, 'showRatings'));
-    panel.querySelector('#nh-tog-ratings').appendChild(createToggle(T.cardStars || PANEL_T.en.cardStars, 'showCardRatings'));
+    panel.querySelector('#nh-tog-cardstars').appendChild(createToggle(T.cardStars || PANEL_T.en.cardStars, 'showCardRatings'));
     (function () {
       const sel = document.createElement('select');
       sel.className = 'nh-er-select';
@@ -1210,39 +1308,22 @@
     panel.querySelector('#nh-tog-sharereading').appendChild(createToggle(T.srToggle || PANEL_T.en.srToggle, 'shareReading'));
     panel.querySelector('#nh-tog-ratingname').appendChild(createToggle(T.rnToggle || PANEL_T.en.rnToggle, 'shareRatingName'));
     panel.querySelector('#nh-tog-shareratings').appendChild(createToggle(T.rsToggle || PANEL_T.en.rsToggle, 'shareRatings'));
+    panel.querySelector('#nh-tog-keepspeed').appendChild(createToggle(T.ksToggle, 'keepSpeed'));
+    panel.querySelector('#nh-tog-keepspeed').addEventListener('click', () => setTimeout(() => { if (NH3.mine) NH3.mine.ownRate(); }, 0));
+    (function () {
+      const sel = document.createElement('select'), sec = (n) => { try { return new Intl.NumberFormat(NH3.lang(), { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(n); } catch (e) { return n + ' s'; } };
+      sel.className = 'nh-er-select';
+      [0, 3, 5, 10, 15, 20, 30, 60].forEach((n) => { const o = document.createElement('option'); o.value = String(n); o.textContent = n ? sec(n) : T.cmRefOff; sel.appendChild(o); });
+      sel.value = String(nhSettings.resumeBack);
+      if (!sel.value) sel.value = '5';
+      sel.addEventListener('change', () => { nhSettings.resumeBack = Number(sel.value); saveSettings(); });
+      panel.querySelector('#nh-sel-back').appendChild(sel);
+      nhSelectify(sel);
+    })();
+    if (NH3.mine) NH3.mine.MARKS.ui(panel.querySelector('#nh-marks-ui'), () => { saveSettings(); applySettings(); }, createToggle);
+    panel.querySelector('#nh-tog-versions').appendChild(createToggle(T.vrToggle, 'joinVersions'));
     panel.querySelector('#nh-tog-autoplay').appendChild(createToggle(T.apToggle || PANEL_T.en.apToggle, 'autoplaySeries'));
     panel.querySelector('#nh-tog-finishedtools').appendChild(createToggle(T.fdToggle || PANEL_T.en.fdToggle, 'finishedTools'));
-    // Live filter over the cards: with this many settings, being able to type
-    // "rating" and see only what matters is the difference between usable and not.
-    (function panelSearch() {
-      const box = panel.querySelector('#nh-psearch');
-      const clear = panel.querySelector('#nh-psearch-x');
-      const none = panel.querySelector('#nh-psearch-none');
-      if (!box) return;
-      const run = function () {
-        const q = box.value.trim().toLowerCase();
-        // searching spans BOTH tabs; the tab split comes back when the box clears
-        panel.classList.toggle('nh-searching', !!q);
-        const cards = panel.querySelectorAll('.nh-grid > .nh-card');
-        let shown = 0;
-        cards.forEach(function (c) {
-          const hit = !q || c.textContent.toLowerCase().indexOf(q) !== -1;
-          c.style.display = hit ? '' : 'none';
-          if (hit) shown++;
-        });
-        // section headings only make sense while everything is visible
-        panel.querySelectorAll('.nh-grid > .nh-sect').forEach(function (h) { h.style.display = q ? 'none' : ''; });
-        if (none) none.style.display = (q && !shown) ? 'block' : 'none';
-        if (clear) clear.style.display = q ? 'block' : 'none';
-      };
-      box.addEventListener('input', run);
-      box.addEventListener('search', run);
-      if (clear) clear.addEventListener('click', function () { box.value = ''; run(); box.focus(); });
-      run();
-    })();
-    // The redesigned-pages toggles moved to the ADMIN tab (Pawel: only the
-    // admin decides which redesigned pages the server runs) - see the
-    // Administration block below.
     (function buildBookSites() {
       const host = panel.querySelector('#nh-booksites');
       if (!host) return;
@@ -1253,12 +1334,13 @@
         [T.bsLocal || PANEL_T.en.bsLocal, NH_BOOK_SITES.filter((x) => x.langs.indexOf(lang) !== -1)],
         [T.bsOther || PANEL_T.en.bsOther, NH_BOOK_SITES.filter((x) => x.langs.indexOf('*') === -1 && x.langs.indexOf(lang) === -1)],
       ];
-      groups.forEach(function (g) {
+      groups.forEach(function (g, gi) {
         if (!g[1].length) return;
-        const h = document.createElement('div');
+        const fold = gi === 2 ? host.appendChild(document.createElement('details')) : host;
+        const h = document.createElement(gi === 2 ? 'summary' : 'div');
         h.className = 'nh-bs-group';
         h.textContent = g[0];
-        host.appendChild(h);
+        fold.appendChild(h);
         const wrap = document.createElement('div');
         wrap.className = 'nh-bs-list';
         g[1].forEach(function (site) {
@@ -1281,7 +1363,7 @@
           lab.appendChild(cb); lab.appendChild(txt);
           wrap.appendChild(lab);
         });
-        host.appendChild(wrap);
+        fold.appendChild(wrap);
       });
     })();
     (function () {
@@ -1431,61 +1513,54 @@
 
     if (hideBranding) {
       const brandingCard = panel.querySelector('#nh-in-name');
-      if (brandingCard) { const card = brandingCard.closest('.nh-card'); if (card) card.style.display = 'none'; }
+      if (brandingCard) { const card = brandingCard.closest('.nh-card'); if (card) { card.style.display = 'none'; card.dataset.nhGone = '1'; } }
     }
 
-    // B6: labelled sections - personal settings above, administration below.
-    const gridEl = panel.querySelector('.nh-grid') || panel;
-    const mkSect = (txt) => {
-      const h = document.createElement('div');
-      h.className = 'nh-sect';
-      h.textContent = txt;
-      return h;
-    };
-    gridEl.insertBefore(mkSect(T.sectUser || PANEL_T.en.sectUser), gridEl.firstChild);
-
+    const gridEl = panel.querySelector('.nh-grid');
 
     // Server defaults - admins, config page only (not the quick modal). Saves the
     // current settings to the proxy (/data/nh volume) via an admin-authenticated PUT;
     // nginx injects the file into every page before first paint.
     if (isConfigPage && isUserAdmin()) {
-      const adminSect = mkSect(T.sectAdmin || PANEL_T.en.sectAdmin);
-      adminSect.classList.add('nh-tab-admin');
-      gridEl.appendChild(adminSect);
-
-      // Redesigned pages (Pawel: admin-only): these switch whole page redesigns
-      // on or off for EVERYONE. State lives in the server config; users' own
-      // stored copies are overridden (nhForcePages).
-      const pagesSec = document.createElement('section');
-      pagesSec.className = 'nh-card nh-tab-admin';
-      pagesSec.innerHTML = '<h2 class="nh-card-title">' + (T.pgCard || PANEL_T.en.pgCard) + '</h2>' +
-        '<p class="nh-hint" style="margin-top:0;">' + (T.pgHint || PANEL_T.en.pgHint) + '</p>' +
-        '<div class="nh-field" id="nh-tog-pages"></div><span class="nh-rt-status" id="nh-pages-status"></span>';
-      gridEl.appendChild(pagesSec);
-      (function pagesAdmin() {
-        const host = pagesSec.querySelector('#nh-tog-pages');
-        const status = pagesSec.querySelector('#nh-pages-status');
+      // What this server offers (Pawel: one card instead of "Redesigned pages" plus
+      // "Feature switches"). Every switch reads the same, on = available. Off wins over
+      // everybody's own settings. Stored as before: lock* = true, or <page key> = false.
+      const featSec = document.createElement('section');
+      featSec.className = 'nh-card nh-tab-admin';
+      featSec.innerHTML = '<h2 class="nh-card-title">' + T.srvFeat + '</h2>' +
+        '<div class="nh-subhead nh-plain">' + T.srvFeatOwn + '</div><div id="nh-srv-feats" class="nh-lines"></div>' +
+        '<div class="nh-divider"></div>' +
+        '<div class="nh-subhead nh-plain">' + T.srvFeatAll + '</div><p class="nh-hint">' + T.pgHint + '</p><div id="nh-srv-pages" class="nh-lines"></div>' +
+        '<span class="nh-rt-status" id="nh-pages-status"></span>';
+      gridEl.appendChild(featSec);
+      (function serverFeatures() {
+        const status = featSec.querySelector('#nh-pages-status');
         const btnCls = (on) => 'border rounded-full flex items-center ' + (on ? 'bg-success border-success justify-end' : 'bg-primary border-black-100 justify-start');
-        [['pgNarrators', 'narratorsCards'], ['pgCollections', 'collectionsPages'], ['pgUsers', 'usersCards'],
-          ['pgStats', 'statsRanking'], ['pgPhoto', 'accountPhoto'], ['pgCinematic', 'cinematicBg'],
-          ['pgTransitions', 'pageTransitions']].forEach(function (o) {
-          const key = o[1];
+        const isOn = (k) => (NH_LOCKS[k] ? !uiServerSettings[k] : uiServerSettings[k] !== false);
+        const fill = (host, list) => list.forEach(function (o) {
+          const k = o[0], key = NH_LOCKS[k] || k;
           const row = document.createElement('div');
           row.className = 'flex items-center py-2 cursor-pointer group';
-          row.innerHTML = '<div><button type="button" class="' + btnCls(uiServerSettings[key] !== false) + '" style="width: 40px; transition: all 0.2s;">' +
+          row.innerHTML = '<div><button type="button" class="' + btnCls(isOn(k)) + '" style="width: 40px; transition: all 0.2s;">' +
             '<span class="rounded-full border border-black-50 shadow-sm bg-white" style="width: 20px; height: 20px;"></span></button></div>' +
             '<p class="pl-4 text-gray-200 group-hover:text-white transition-colors text-sm"></p>';
-          row.querySelector('p').textContent = T[o[0]] || PANEL_T.en[o[0]];
+          row.querySelector('p').textContent = o[1];
           row.addEventListener('click', function () {
-            const next = uiServerSettings[key] === false;
-            if (next) delete uiServerSettings[key]; else uiServerSettings[key] = false;
+            const next = !isOn(k);
+            if (next) delete uiServerSettings[k]; else uiServerSettings[k] = !!NH_LOCKS[k];
             row.querySelector('button').className = btnCls(next);
-            nhSettings[key] = next;
+            // back on: this admin's own choice counts again, not the "off" it was held at
+            const mine = nhOwnSaved()[key];
+            nhSettings[key] = next && mine !== undefined ? mine : next;
             applySettings();
             putServerConfig(Object.assign({}, uiServerSettings), status, '✓');
           });
           host.appendChild(row);
         });
+        fill(featSec.querySelector('#nh-srv-feats'), [['lockHeroCarousel', T.heroCarousel], ['lockRatings', T.ratingsToggle], ['lockCardRatings', T.cardStars],
+          ['lockGlobalSearch', T.gsToggle], ['cinematicBg', T.bgBlur], ['pageTransitions', T.pgTransitions]]);
+        fill(featSec.querySelector('#nh-srv-pages'), [['narratorsCards', T.pgNarrators], ['collectionsPages', T.pgCollections], ['usersCards', T.pgUsers],
+          ['statsRanking', T.pgStats], ['accountPhoto', T.pgPhoto]]);
       })();
 
       const sec = document.createElement('section');
@@ -1496,7 +1571,7 @@
         '<button type="button" id="nh-srv-save" style="background: var(--nh-amber, #e0c27a); color: #14110d; border: none; border-radius: 10px; padding: 10px 22px; font-weight: 600; cursor: pointer;">' + (T.srvSave || PANEL_T.en.srvSave) + '</button>' +
         '<button type="button" id="nh-srv-clear" style="background: transparent; color: var(--nh-muted-2, #a99f8f); border: 1px solid var(--nh-hairline, rgba(255,255,255,0.15)); border-radius: 10px; padding: 10px 22px; font-weight: 600; cursor: pointer;">' + (T.srvClear || PANEL_T.en.srvClear) + '</button>' +
         '</div>';
-      (panel.querySelector('.nh-grid') || panel).appendChild(sec);
+      gridEl.appendChild(sec);
 
       const flashBtn = function (btn, msg) {
         const orig = btn.dataset.nhOrig || btn.textContent;
@@ -1511,12 +1586,13 @@
           const v = obj[k];
           clean[k] = (typeof v === 'string') ? v.replace(/[<>]/g, '') : v;
         });
-        return fetch('/_nh/data/server-config.json', {
+        return nhSrvQueue(() => fetch('/_nh/data/server-config.json', {
           method: 'PUT',
           headers: { 'Authorization': 'Bearer ' + nhAbsToken(), 'Content-Type': 'application/json' },
           body: JSON.stringify(clean)
-        }).then(function (r) {
+        })).then(function (r) {
           flashBtn(btn, r.ok ? okText : (T.srvErr || PANEL_T.en.srvErr));
+          if (r.ok && NH3.appIcon) NH3.appIcon(clean); // the installed app's icon follows (phone.js)
         }).catch(function () { flashBtn(btn, T.srvErr || PANEL_T.en.srvErr); });
       };
       // What to include (Pawel): the save used to be all-or-nothing, so making
@@ -1524,12 +1600,13 @@
       // with it. Four areas, all on by default; an UNCHECKED area keeps whatever
       // the server config already holds for those keys rather than overwriting it.
       const NH_SRV_GROUPS = {
-        look: ['appName', 'showLogoText', 'colorizeLogo', 'logoUrl', 'accentColor', 'baseTheme', 'mainFont', 'fontScale', 'iconSet', 'coverColors'],
-        home: ['carouselTiming', 'showHeroCarousel', 'showCustomRecentSeries', 'recentSeriesCount', 'customSeriesCards',
+        look: ['appName', 'showLogoText', 'colorizeLogo', 'logoUrl', 'accentColor', 'baseTheme', 'mainFont', 'fontScale', 'iconSet', 'coverColors', 'bgMotion',
+          'mkShape', 'mkFin', 'mkDnf', 'mkPrg', 'mkFinC', 'mkDnfC', 'mkPrgC', 'mkBar'],
+        home: ['carouselTiming', 'showHeroCarousel', 'showCustomRecentSeries', 'recentSeriesCount',
           'continueReadingMode', 'showRateFinished', 'showMarkFinished', 'showUpNext', 'showGoal', 'homeOrder',
-          'hideHomeRecentlyAdded', 'hideHomeRecentSeries', 'hideHomeContinueSeries', 'hideHomeListenAgain', 'hideHomeDiscover', 'hideHomeNewAuthors',
-          'hideRailSeries', 'hideRailCollections', 'hideRailAuthors', 'hideRailNarrators', 'hideRailStats'],
-        pages: ['narratorsCards', 'collectionsPages', 'usersCards', 'statsRanking', 'accountPhoto', 'cinematicBg', 'pageTransitions', 'seriesCoverMode', 'seriesProgressBadge', 'modernFilters'],
+          'hideHomeRecentlyAdded', 'hideHomeRecentSeries', 'hideHomeContinueSeries', 'hideHomeListenAgain', 'hideHomeDiscover', 'hideHomeNewAuthors'],
+        library: ['hideRailSeries', 'hideRailCollections', 'hideRailAuthors', 'hideRailNarrators', 'hideRailStats', 'startPage',
+          'customSeriesCards', 'seriesProgressBadge', 'seriesCoverMode', 'globalSearch', 'modernFilters', 'bookSites', 'autoplaySeries', 'finishedTools', 'keepSpeed', 'resumeBack', 'joinVersions'],
         // rest = every key not claimed above, so new settings are covered
         // automatically instead of silently never becoming saveable.
       };
@@ -1541,8 +1618,7 @@
       grpLbl.style.margin = '10px 0 4px';
       grpLbl.textContent = T.srvPick || PANEL_T.en.srvPick;
       const grpChecks = {};
-      const grpNames = [['look', T.branding || PANEL_T.en.branding], ['home', T.homeCar || PANEL_T.en.homeCar],
-        ['pages', T.pgCard || PANEL_T.en.pgCard], ['rest', T.srvGRest || PANEL_T.en.srvGRest]];
+      const grpNames = [['look', T.tabLook], ['home', T.spViewHome], ['library', T.spViewLibrary], ['rest', T.srvRest]];
       grpNames.forEach(function (g) {
         const lab = document.createElement('label');
         lab.className = 'nh-srv-grp';
@@ -1559,11 +1635,11 @@
 
       sec.querySelector('#nh-srv-save').addEventListener('click', function (e) {
         const btn = e.target;
-        const claimed = [].concat(NH_SRV_GROUPS.look, NH_SRV_GROUPS.home, NH_SRV_GROUPS.pages);
+        const claimed = [].concat(NH_SRV_GROUPS.look, NH_SRV_GROUPS.home, NH_SRV_GROUPS.library);
         const pickKey = function (k) {
           if (NH_SRV_GROUPS.look.indexOf(k) >= 0) return grpChecks.look.checked;
           if (NH_SRV_GROUPS.home.indexOf(k) >= 0) return grpChecks.home.checked;
-          if (NH_SRV_GROUPS.pages.indexOf(k) >= 0) return grpChecks.pages.checked;
+          if (NH_SRV_GROUPS.library.indexOf(k) >= 0) return grpChecks.library.checked;
           return grpChecks.rest.checked;
         };
         // Merge over what is already saved, so an unchecked area is left alone
@@ -1586,6 +1662,8 @@
             // and never anyone's Hardcover token or its switch (#26)
             delete merged.hcSync;
             delete merged.hcKey;
+            delete merged.grDone;
+            delete merged.sgDone;
             // the redesigned-pages switches are ADMIN state, not this admin's
             // personal look - a defaults save must not overwrite or drop them
             NH_PAGES_KEYS.forEach(function (k) {
@@ -1613,48 +1691,14 @@
         }).catch(function () { flashBtn(btn, T.srvErr || PANEL_T.en.srvErr); });
       });
 
-      // Feature kill-switches (B6): red toggles, applied to THIS session at
-      // once and to everyone else on their next reload.
-      // (The reported-problems queue moved to the ACCOUNT page in round 12 -
-      // the appbar badge's button leads there; see nhAccountReports.)
-      const lockSec = document.createElement('section');
-      lockSec.className = 'nh-card nh-tab-admin';
-      lockSec.innerHTML = '<h2 class="nh-card-title">' + (T.lockTitle || PANEL_T.en.lockTitle) + '</h2>' +
-        '<p class="nh-hint" style="margin-bottom:8px;">' + (T.lockHint || PANEL_T.en.lockHint) + '</p>' +
-        '<div id="nh-locks"></div><span class="nh-rt-status" id="nh-locks-status"></span>';
-      const locksHost = lockSec.querySelector('#nh-locks');
-      const locksStatus = lockSec.querySelector('#nh-locks-status');
-      const lockBtnCls = (on) => 'border rounded-full flex items-center ' + (on ? 'bg-error border-error justify-end' : 'bg-primary border-black-100 justify-start');
-      Object.keys(NH_LOCKS).forEach(function (lk) {
-        const row = document.createElement('div');
-        row.className = 'flex items-center py-2 cursor-pointer group';
-        row.innerHTML = '<div><button type="button" class="' + lockBtnCls(!!uiServerSettings[lk]) + '" style="width: 40px; transition: all 0.2s;">' +
-          '<span class="rounded-full border border-black-50 shadow-sm bg-white" style="width: 20px; height: 20px;"></span></button></div>' +
-          '<p class="pl-4 text-gray-200 group-hover:text-white transition-colors text-sm"></p>';
-        row.querySelector('p').textContent = T[lk] || PANEL_T.en[lk];
-        row.addEventListener('click', function () {
-          if (uiServerSettings[lk]) delete uiServerSettings[lk];
-          else uiServerSettings[lk] = true;
-          row.querySelector('button').className = lockBtnCls(!!uiServerSettings[lk]);
-          // apply to this session immediately
-          if (uiServerSettings[lk]) nhSettings[NH_LOCKS[lk]] = false;
-          applySettings();
-          // persist: existing server config + lock flags
-          const cfg = Object.assign({}, uiServerSettings);
-          putServerConfig(cfg, locksStatus, '✓');
-        });
-        locksHost.appendChild(row);
-      });
-      gridEl.appendChild(lockSec);
-
       // Social switches (#25): the three server-wide flags plus per-user
       // exclusion. State lives on the proxy (social.json + admin tombstones in
       // both shared stores), so this card only renders what the server answers.
       const socSec = document.createElement('section');
       socSec.className = 'nh-card nh-tab-admin';
-      socSec.innerHTML = '<h2 class="nh-card-title">' + (T.socTitle || PANEL_T.en.socTitle) + '</h2>' +
+      socSec.innerHTML = '<h2 class="nh-card-title">' + T.shareSrv + '</h2>' +
         '<p class="nh-hint" style="margin-bottom:8px;">' + (T.socHint || PANEL_T.en.socHint) + '</p>' +
-        '<div id="nh-soc-flags"></div>' +
+        '<div id="nh-soc-flags" class="nh-lines"></div>' +
         '<div class="nh-divider"></div>' +
         '<div class="nh-subhead">' + (T.socUsers || PANEL_T.en.socUsers) + '</div>' +
         '<p class="nh-hint" style="margin-top:0;">' + (T.socUsersHint || PANEL_T.en.socUsersHint) + '</p>' +
@@ -2076,6 +2120,8 @@
         check().then((st) => { if (st !== 'on' && !urlIn.value) nhCmDiscover().then((hit) => { if (hit) saveUrl(hit); }); });
       })();
 
+      if (NH3.books) gridEl.appendChild(NH3.books.dupCard());
+
       const sessSec = document.createElement('section');
       sessSec.className = 'nh-card nh-tab-admin';
       sessSec.innerHTML = '<h2 class="nh-card-title">' + (T.seshTitle || PANEL_T.en.seshTitle) + '</h2>' +
@@ -2141,72 +2187,156 @@
 
     }
 
-    // Tabs instead of one long scroll (Pawel, three times: first the admin
-    // cards, then "group it better", then "adjust the popup menu to match") -
-    // so they build for BOTH surfaces, the config page and the gear modal.
-    // Labels reuse keys every language already carries. Cards are matched by a
-    // distinctive child; anything unmatched (a future card) falls into the
-    // Features tab rather than becoming unreachable. The Administration tab
-    // only exists where admin cards do. The panel search suspends the split so
-    // a query matches across every tab.
+    // The tabs, for the settings page and the pop-up alike. Every card is found by
+    // something only it contains and has a fixed place: tab, column, position. A card
+    // nobody placed lands in Library (or Server) instead of disappearing.
+    const nhTabs = [
+      ['look', T.tabLook, 'palette', [['#nh-theme-buttons', '#nh-tog-bg', '#nh-in-name'], ['#nh-font-buttons', '#nh-marks-ui']]],
+      ['home', T.spViewHome, 'home', [['#nh-home-rows'], ['#nh-tog-herocarousel', '#nh-tog-customseries']]],
+      ['library', T.spViewLibrary, 'menu_book', [['#nh-togs-rail', '#nh-tog-gsearch'], ['#nh-tog-seriescards', '#nh-tog-autoplay', '#nh-booksites']]],
+      ['rate', T.tabRate, 'star', [['#nh-tog-ratings', '#nh-imp-mount', '#nh-gr-new', '#nh-sg-new'], ['#nh-tog-familystats', '#nh-hc-key']]],
+      ['server', T.tabServer, 'dns', [['#nh-srv-feats', '#nh-srv-save'], ['#nh-soc-flags', '#nh-sesh-list'], ['#nh-cm-url', '#nh-dup']]],
+    ].filter((t) => t[0] !== 'server' || panel.querySelector('.nh-card.nh-tab-admin'));
+    const nhShowTab = (id) => {
+      if (!nhTabs.some((t) => t[0] === id)) id = 'look';
+      nhPanelTab = id;
+      panel.dataset.nhTab = id;
+      panel.querySelectorAll('.nh-pane').forEach((x) => x.classList.toggle('nh-on', x.dataset.nhGroup === id));
+      panel.querySelectorAll('.nh-ptab').forEach((x) => {
+        const on = x.dataset.nhGo === id;
+        x.classList.toggle('nh-on', on);
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+      });
+    };
     (function buildTabs() {
-      const NH_TAB_GROUPS = [
-        ['look', ['#nh-in-name', '#nh-theme-buttons']],
-        ['home', ['#nh-in-carousel', '#nh-togs-rail', '#nh-sel-startpage']],
-        ['book', ['#nh-tog-ratings', '#nh-booksites', '#nh-sel-seriescover', '#nh-hc-key']],
-        ['feat', ['#nh-tog-gsearch', '#nh-tog-familystats', '#nh-tog-autoplay', '#nh-tog-modernfilters']],
-      ];
-      NH_TAB_GROUPS.forEach((g) => {
-        g[1].forEach((sel) => {
-          const el = panel.querySelector(sel);
-          const card = el && el.closest('.nh-card');
-          if (card) card.dataset.nhGroup = g[0];
+      const bar = panel.querySelector('#nh-ptabs');
+      const box = panel.querySelector('#nh-psearch');
+      nhTabs.forEach((t) => {
+        const pane = document.createElement('div');
+        pane.className = 'nh-pane';
+        pane.dataset.nhGroup = t[0];
+        pane.setAttribute('role', 'tabpanel');
+        pane.setAttribute('aria-label', t[1]);
+        const h = document.createElement('div');
+        h.className = 'nh-pane-h'; h.textContent = t[1];
+        pane.appendChild(h);
+        t[3].forEach((cards) => {
+          const col = document.createElement('div');
+          col.className = 'nh-pcol';
+          cards.forEach((sel) => {
+            const el = panel.querySelector(sel);
+            const card = el && el.closest('.nh-card');
+            if (card) col.appendChild(card);
+          });
+          pane.appendChild(col);
         });
-      });
-      panel.querySelectorAll('.nh-grid > .nh-card').forEach((card) => {
-        if (!card.dataset.nhGroup) card.dataset.nhGroup = card.classList.contains('nh-tab-admin') ? 'admin' : 'feat';
-      });
-      const head = panel.querySelector('.nh-head');
-      if (!head) return;
-      // Short labels (Pawel): Style / Main Page / Books / Features / Administration
-      const defs = [['look', T.tabStyle || PANEL_T.en.tabStyle],
-        ['home', T.tabMain || PANEL_T.en.tabMain],
-        ['book', T.tabBooks || PANEL_T.en.tabBooks],
-        ['feat', T.tabFeat || PANEL_T.en.tabFeat]];
-      if (panel.querySelector('.nh-card.nh-tab-admin')) defs.push(['admin', T.sectAdmin || PANEL_T.en.sectAdmin]);
-      const tabs = document.createElement('div');
-      tabs.id = 'nh-ptabs';
-      defs.forEach((t) => {
+        gridEl.appendChild(pane);
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'nh-ptab' + (t[0] === 'look' ? ' nh-on' : '');
-        b.textContent = t[1];
+        b.className = 'nh-ptab';
+        b.dataset.nhGo = t[0];
+        b.setAttribute('role', 'tab');
+        b.innerHTML = '<span class="material-symbols" aria-hidden="true">' + t[2] + '</span><span></span>';
+        b.lastChild.textContent = t[1];
         b.addEventListener('click', () => {
-          panel.dataset.nhTab = t[0];
-          tabs.querySelectorAll('.nh-ptab').forEach((x) => x.classList.toggle('nh-on', x === b));
+          if (box.value) { box.value = ''; box.dispatchEvent(new Event('input')); }
+          nhShowTab(t[0]);
+          b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         });
-        tabs.appendChild(b);
+        bar.appendChild(b);
       });
-      const searchWrap = head.querySelector('.nh-psearch-wrap');
-      head.insertBefore(tabs, searchWrap || null);
-      panel.dataset.nhTab = 'look';
+      bar.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const all = Array.from(bar.children);
+        const next = all[(all.findIndex((x) => x.classList.contains('nh-on')) + step + all.length) % all.length];
+        next.click(); next.focus();
+      });
+      Array.from(gridEl.children).forEach((c) => {
+        if (!c.classList.contains('nh-card')) return;
+        const pane = gridEl.querySelector('.nh-pane[data-nh-group="' + (c.classList.contains('nh-tab-admin') ? 'server' : 'library') + '"]');
+        pane.lastChild.appendChild(c);
+      });
+      nhShowTab(nhPanelTab);
     })();
 
-    // Deterministic columns (Pawel keeps asking for specific placement, and
-    // the multicol balancer keeps deciding otherwise): explicit column breaks.
-    // Books tab: col1 = ratings + Hardcover, col2 = the rest, break at the
-    // Book links card. Administration: col1 = pages + defaults + switches,
-    // col2 = Social, col3 = Sessions.
-    (function pinColumns() {
-      const mark = (sel) => {
-        const el = panel.querySelector(sel);
-        const card = el && el.closest('.nh-card');
-        if (card) card.dataset.nhBreak = '1';
+    // Search: matching cards from every tab, under their tab's name, matching lines marked.
+    (function panelSearch() {
+      const box = panel.querySelector('#nh-psearch');
+      const clear = panel.querySelector('#nh-psearch-x');
+      const none = panel.querySelector('#nh-psearch-none');
+      const run = function () {
+        const q = box.value.trim().toLowerCase();
+        const has = (el) => el.textContent.toLowerCase().indexOf(q) !== -1;
+        panel.classList.toggle('nh-searching', !!q);
+        panel.querySelectorAll('.nh-hit').forEach((x) => x.classList.remove('nh-hit'));
+        let shown = 0;
+        panel.querySelectorAll('.nh-pane').forEach(function (pane) {
+          let n = 0;
+          pane.querySelectorAll('.nh-pcol').forEach(function (col) {
+            let c = 0;
+            Array.from(col.children).forEach(function (card) {
+              if (card.dataset.nhGone) return;
+              const hit = !q || has(card);
+              card.style.display = hit ? '' : 'none';
+              if (hit) c++;
+              if (hit && q) card.querySelectorAll('.nh-row, .group:not(.nh-soc-row), .nh-ho-item, .nh-bs-check').forEach((l) => l.classList.toggle('nh-hit', has(l)));
+              if (hit && q) card.querySelectorAll('details').forEach((d) => { if (has(d)) d.open = true; });
+            });
+            col.classList.toggle('nh-empty', !c);
+            n += c;
+          });
+          pane.classList.toggle('nh-found', !!(q && n));
+          shown += n;
+        });
+        none.style.display = (q && !shown) ? 'block' : 'none';
+        clear.style.display = q ? 'block' : 'none';
       };
-      mark('#nh-booksites');
-      mark('#nh-soc-users');
-      mark('#nh-sesh-list');
+      box.addEventListener('input', run);
+      box.addEventListener('search', run);
+      clear.addEventListener('click', function () { box.value = ''; run(); box.focus(); });
+      run();
     })();
+
+    // Options that only matter while another switch is on are greyed out with it, a switch
+    // the server has just closed or opened is redrawn, and screen readers hear on or off.
+    const nhNeeds = {
+      hero: () => nhSettings.showHeroCarousel !== false,
+      stack: () => nhSettings.customSeriesCards !== false,
+      rs: () => !!nhSettings.showCustomRecentSeries && !nhSettings.hideHomeRecentSeries,
+      bg: () => nhSettings.cinematicBg !== false,
+      ratings: () => nhSettings.showRatings !== false,
+      shareratings: () => nhSettings.shareRatings !== false,
+      hc: () => !!String(nhSettings.hcKey || '').trim(),
+    };
+    const nhRefresh = () => {
+      panel.querySelectorAll('.nh-tgl').forEach((w) => {
+        if (w.__nhTog && nhIsLocked(w.__nhTog[1]) !== w.__nhTog[3]) w.replaceWith(createToggle(w.__nhTog[0], w.__nhTog[1], w.__nhTog[2]));
+      });
+      panel.querySelectorAll('[data-nh-needs]').forEach((el) => {
+        const off = !nhNeeds[el.dataset.nhNeeds]();
+        el.classList.toggle('nh-dim', off);
+        el.inert = off;
+      });
+      const stack = panel.querySelector('#nh-need-stack');
+      if (stack) stack.style.display = nhNeeds.stack() ? 'none' : '';
+      panel.querySelectorAll('.group > div > button').forEach((b) => {
+        const p = b.closest('.group').querySelector('p');
+        b.setAttribute('role', 'switch');
+        b.setAttribute('aria-checked', String(b.classList.contains('justify-end')));
+        if (p) b.setAttribute('aria-label', p.firstChild ? p.firstChild.textContent.trim() : '');
+      });
+    };
+    ['click', 'change', 'input'].forEach((ev) => panel.addEventListener(ev, () => setTimeout(nhRefresh, 0)));
+    panel.querySelector('#nh-need-stack').addEventListener('click', () => {
+      nhShowTab('library');
+      const b = panel.querySelector('#nh-tog-seriescards button');
+      if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); }
+    });
+    nhRefresh();
+    setTimeout(nhRefresh, 1500); // the lists that arrive from the server
 
     // Every static hint collapses into a "?" popover (Pawel: the panel read
     // like a manual). Status lines and dynamic hosts keep their class but have
@@ -2512,7 +2642,8 @@
           if (isEbookOnly && nhEbookFormat) tags.push(String(nhEbookFormat).toUpperCase());
 
           const narrator = itemData.media?.metadata?.narratorName;
-          if (narrator) tags.push(`${t.narratedBy} ${narrator}`);
+          // a full cast is not a tag any more, it filled two lines (Pawel): one or two names only
+          if (narrator && String(narrator).split(',').length <= 2) tags.push(`${t.narratedBy} ${narrator}`);
 
           const genres = itemData.media?.metadata?.genres || [];
           if (genres.length > 0) tags.push(genres[0]);
@@ -3487,7 +3618,7 @@
           const timing = parseInt(nhSettings.carouselTiming, 10);
           if (timing > 0 && !paused) {
             // not while a window is open on top: the slide and the page background would move behind it
-            timer = setInterval(() => { if (!document.querySelector('.modal.modal-bg, #nh-settings-modal, .nh3-modal-back, #nh-imp-modal, .nh-rt-modal-bg')) goTo(idx + 1); }, timing * 1000);
+            timer = setInterval(() => { if (!document.documentElement.classList.contains('nh-rest') && !document.querySelector('.modal.modal-bg, #nh-settings-modal, .nh3-modal-back, #nh-imp-modal, .nh-rt-modal-bg')) goTo(idx + 1); }, timing * 1000);
           }
         };
 
@@ -3560,6 +3691,85 @@
   // ==========================================
   // 5. HOME CINEMATIC BACKGROUND
   // ==========================================
+  // The backdrop's blur, done ONCE per cover on a tiny canvas instead of by the browser on every
+  // frame. Plain pixels (three box passes = a soft blur), because Safari has no canvas filter.
+  const nhBaked = new Map();
+  function nhBakeCover(url, light) {
+    const key = url + (light ? '|light' : '');
+    if (nhBaked.has(key)) return nhBaked.get(key);
+    const job = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('cover'));
+      img.onload = () => {
+        try {
+          const iw = img.naturalWidth, ih = img.naturalHeight;
+          if (!iw || !ih) throw new Error('empty cover');
+          // how wide the cover ends up on screen (the layer is 120% of the window, size: cover)
+          const shown = iw * Math.max(innerWidth * 1.2 / iw, innerHeight * 1.2 / ih);
+          const w = Math.max(48, Math.min(640, Math.round(shown / 11))), h = Math.max(1, Math.round(w * ih / iw));
+          const r = Math.max(1, Math.round(55 * w / shown));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const x = c.getContext('2d');
+          x.imageSmoothingQuality = 'high';
+          x.drawImage(img, 0, 0, w, h);
+          const d = x.getImageData(0, 0, w, h);
+          let a = Float32Array.from(d.data), b = new Float32Array(a.length);
+          const pass = (n, lines, step, jump) => {
+            for (let l = 0; l < lines; l++) for (let ch = 0; ch < 3; ch++) {
+              const at = l * jump + ch, end = n - 1;
+              let sum = 0;
+              for (let i = -r; i <= r; i++) sum += a[at + Math.max(0, Math.min(end, i)) * step];
+              for (let i = 0; i < n; i++) {
+                b[at + i * step] = sum / (2 * r + 1);
+                sum += a[at + Math.min(end, i + r + 1) * step] - a[at + Math.max(0, i - r) * step];
+              }
+            }
+            const t = a; a = b; b = t;
+          };
+          for (let k = 0; k < 3; k++) { pass(w, h, 4, w * 4); pass(h, w, w * 4, 4); }
+          // richer colour (and a brighter wash on light pages), the same sums as CSS saturate() / brightness()
+          const sat = light ? 1.5 : 1.35, lift = light ? 1.12 : 1;
+          for (let i = 0; i < a.length; i += 4) {
+            const grey = 0.213 * a[i] + 0.715 * a[i + 1] + 0.072 * a[i + 2];
+            for (let ch = 0; ch < 3; ch++) d.data[i + ch] = (grey + (a[i + ch] - grey) * sat) * lift;
+            d.data[i + 3] = 255;
+          }
+          x.putImageData(d, 0, 0);
+          c.toBlob((bl) => (bl ? resolve(URL.createObjectURL(bl)) : reject(new Error('blob'))));
+        } catch (e) { reject(e); }
+      };
+      img.src = url;
+    });
+    nhBaked.set(key, job);
+    job.catch(() => {});
+    if (nhBaked.size > 40) {
+      const old = nhBaked.keys().next().value;
+      const was = nhBaked.get(old);
+      nhBaked.delete(old);
+      // long after any fade that could still be showing it
+      was.then((u) => setTimeout(() => {
+        if (![...document.querySelectorAll('.nh-bg-layer')].some((l) => l.style.backgroundImage.includes(u))) URL.revokeObjectURL(u);
+      }, 10000)).catch(() => {});
+    }
+    return job;
+  }
+
+  // nobody at the page for a minute: the drift rests, the page costs nothing
+  (function () {
+    let t = 0, last = 0;
+    const wake = () => {
+      const now = Date.now();
+      if (now - last < 1000) return;
+      last = now;
+      document.documentElement.classList.remove('nh-rest');
+      clearTimeout(t);
+      t = setTimeout(() => document.documentElement.classList.add('nh-rest'), 60000);
+    };
+    ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((e) => addEventListener(e, wake, { passive: true, capture: true }));
+    wake();
+  })();
+
   function setHomeBg(url) {
     if (!url || nhSettings.cinematicBg === false) return;
     let bg = document.getElementById('nh-home-bg');
@@ -3571,17 +3781,31 @@
       document.body.insertBefore(bg, document.body.firstChild);
       bg.dataset.active = '-1';
     }
-    if (bg.dataset.url === url) return;
-    const layers = bg.querySelectorAll('.nh-bg-layer');
-    const activeIdx = parseInt(bg.dataset.active, 10);
-    const nextIdx = activeIdx === 0 ? 1 : 0;
-    layers[nextIdx].style.setProperty('background-image', `url("${url}")`, 'important');
-    requestAnimationFrame(() => {
-      layers[nextIdx].style.opacity = '1';
-      if (activeIdx >= 0 && layers[activeIdx]) layers[activeIdx].style.opacity = '0';
-    });
-    bg.dataset.active = String(nextIdx);
+    const light = document.documentElement.classList.contains('theme-light');
+    const bake = url + (light ? '|light' : '');
+    if (bg.dataset.bake === bake) return;
+    // same cover, already up (painted by the early boot shim, or the theme went light/dark): swap, no fade
+    const inPlace = bg.dataset.url === url;
     bg.dataset.url = url;
+    bg.dataset.bake = bake;
+    const show = (src, baked) => {
+      if (bg.dataset.bake !== bake) return; // a newer cover took over while this one was blurring
+      const layers = bg.querySelectorAll('.nh-bg-layer');
+      const activeIdx = parseInt(bg.dataset.active, 10);
+      const nextIdx = inPlace && activeIdx >= 0 ? activeIdx : (activeIdx === 0 ? 1 : 0);
+      layers[nextIdx].style.setProperty('background-image', `url("${src}")`, 'important');
+      layers[nextIdx].classList.toggle('nh-baked', baked);
+      layers[nextIdx].style.visibility = '';
+      // the layer nobody sees must not be drawn (it drifts too)
+      setTimeout(() => layers.forEach((l, i) => { if (String(i) !== bg.dataset.active) l.style.visibility = 'hidden'; }), 3200);
+      bg.dataset.active = String(nextIdx);
+      if (nextIdx === activeIdx) return;
+      requestAnimationFrame(() => {
+        layers[nextIdx].style.opacity = '1';
+        if (activeIdx >= 0 && layers[activeIdx]) layers[activeIdx].style.opacity = '0';
+      });
+    };
+    nhBakeCover(url, light).then((src) => show(src, true), () => { if (!inPlace) show(url, false); });
   }
 
   function getHomeBgUrl() {
@@ -4586,7 +4810,8 @@
       const openD = dEl.classList.contains('nh-open');
       const clamped = !openD && !!desc && dEl.scrollHeight > dEl.clientHeight + 2;
       moreBtn.style.display = (openD || clamped) ? '' : 'none';
-      moreBtn.textContent = openD ? (TT.sdLess || PANEL_T.en.sdLess) : (TT.sdMore || PANEL_T.en.sdMore);
+      const moreTxt = openD ? (TT.sdLess || PANEL_T.en.sdLess) : (TT.sdMore || PANEL_T.en.sdMore);
+      if (moreBtn.textContent !== moreTxt) moreBtn.textContent = moreTxt; // an unchanged write would wake the observer again
     }
 
     // Author line with clickable names (SPA-routed to the author page). Rebuilt
@@ -4674,7 +4899,7 @@
       sum += stars.reduce((a, b) => a + b, 0) / stars.length;
       rated++;
     });
-    if (!rated) { slot.textContent = ''; slot.style.display = 'none'; delete slot.dataset.nhVal; return; }
+    if (!rated) { if (slot.firstChild) slot.textContent = ''; slot.style.display = 'none'; delete slot.dataset.nhVal; return; }
     const avg = sum / rated;
     slot.style.display = '';
     const sig = avg.toFixed(2) + ':' + rated + ':' + ents.length;
@@ -4714,7 +4939,7 @@
   // copy; series and authors merged by name the same way. All user strings render
   // via textContent. /api/libraries is already permission-filtered server-side,
   // so restricted users only ever fan out over their own libraries.
-  const nhGs = { libs: null, q: '', seq: 0, results: null, flat: [], sel: -1, open: false, timer: null, fetching: false };
+  const nhGs = { libs: null, q: '', seq: 0, results: null, flat: [], sel: -1, open: false, timer: null, fetching: false, abort: null, input: null, lists: {} };
 
   // ABS has no $nuxt.$i18n, language comes from the user's ABS setting via
   // getUserLanguage(), exactly like the settings panel (panelT). An earlier
@@ -4724,6 +4949,8 @@
 
   // Pluralize with Polish three-form support: [one, few, many]; two-form
   // languages pass [one, many]. (Mirror of book-details' nhRtWord.)
+  // write only a real change: these run on every pass, and a rewrite wakes the observer again
+  function nhTxt(el, txt) { txt = String(txt); if (el.textContent !== txt) el.textContent = txt; }
   function nhWordForm(n, forms) {
     if (!Array.isArray(forms) || !forms.length) return '';
     if (forms.length === 2) return n === 1 ? forms[0] : forms[1];
@@ -4753,71 +4980,116 @@
       .catch(() => null);
   }
 
+  // one row per title / name, with a chip for every library that has it
   function nhGsMerge(res) {
-    const books = new Map(), series = new Map(), authors = new Map();
+    const maps = {};
+    const put = (kind, key, fresh, copy) => {
+      const m = maps[kind] || (maps[kind] = new Map());
+      let row = m.get(key);
+      if (!row) { row = Object.assign({ copies: [] }, fresh); m.set(key, row); }
+      if (!row.copies.some((c) => c.path === copy.path)) row.copies.push(copy);
+    };
+    const enc = (v) => encodeURIComponent(btoa(unescape(encodeURIComponent(v))));
     res.forEach((pair) => {
-      const lib = pair.lib, j = pair.j;
+      const lib = pair && pair.lib, j = pair && pair.j;
       if (!j) return;
+      const L = '/library/' + lib.id;
+      const named = (list, kind, path) => (list || []).forEach((x) => { if (x && x.name) put(kind, nhGsNorm(x.name) || x.name, { name: x.name }, { lib: lib, path: L + path(x) }); });
       (j.book || []).concat(j.podcast || []).forEach((b) => {
         const li = b.libraryItem;
         if (!li) return;
+        const md = (li.media && li.media.metadata) || {}, author = md.authorName || md.author || '';
+        put('books', (nhGsNorm(md.title) || md.title) + '|' + (nhGsNorm(author) || author), { title: md.title || '?', author: author, subtitle: md.subtitle || '' }, { lib: lib, itemId: li.id, path: L + '/item/' + li.id });
+      });
+      (j.episodes || []).forEach((x) => {
+        const li = x.libraryItem || x, ep = li.recentEpisode || x.episode || {};
         const md = (li.media && li.media.metadata) || {};
-        const key = nhGsNorm(md.title) + '|' + nhGsNorm(md.authorName || md.author);
-        let row = books.get(key);
-        if (!row) { row = { title: md.title || '?', author: md.authorName || md.author || '', copies: [] }; books.set(key, row); }
-        if (!row.copies.some((c) => c.itemId === li.id)) row.copies.push({ itemId: li.id, lib: lib });
+        if (li.id && ep.title) put('episodes', li.id + '|' + ep.title, { title: ep.title, author: md.title || '' }, { lib: lib, itemId: li.id, path: L + '/item/' + li.id });
       });
-      (j.series || []).forEach((s) => {
-        const se = s.series || s;
-        if (!se || !se.name) return;
-        const key = nhGsNorm(se.name);
-        let row = series.get(key);
-        if (!row) { row = { name: se.name, copies: [] }; series.set(key, row); }
-        row.copies.push({ seriesId: se.id, lib: lib });
-      });
-      (j.authors || []).forEach((a) => {
-        if (!a || !a.name) return;
-        const key = nhGsNorm(a.name);
-        let row = authors.get(key);
-        if (!row) { row = { name: a.name, copies: [] }; authors.set(key, row); }
-        row.copies.push({ authorId: a.id, lib: lib });
-      });
+      named((j.series || []).map((x) => x.series || x), 'series', (x) => '/series/' + x.id);
+      named(j.authors, 'authors', (x) => '/authors/' + x.id);
+      named(j.narrators, 'narrators', (x) => '/items?filter=narrators.' + enc(x.name));
+      named(j.tags, 'tags', (x) => '/items?filter=tags.' + enc(x.name));
+      named(j.genres, 'genres', (x) => '/items?filter=genres.' + enc(x.name));
+      named(j.collections, 'collections', (x) => '/collection/' + x.id);
+      named(j.playlists, 'playlists', (x) => '/playlist/' + x.id);
     });
-    const arr = (m) => Array.from(m.values());
-    return { books: arr(books), series: arr(series), authors: arr(authors) };
+    const out = {};
+    Object.keys(maps).forEach((k) => { out[k] = Array.from(maps[k].values()); });
+    return out;
+  }
+
+  // Collections and playlists have no search of their own: ABS sends them whole,
+  // books and all. ABS 3's box waits for both before it even starts searching,
+  // which is what makes it slow. Here they come after the results, kept 5 minutes.
+  function nhGsLists(lib) {
+    const c = nhGs.lists[lib.id];
+    if (c && Date.now() - c.at < 300000) return c.p;
+    const get = (what) => fetch('/api/libraries/' + lib.id + '/' + what, { headers: { Authorization: 'Bearer ' + nhSrToken() }, credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => ((j && j.results) || []).map((x) => ({ id: x.id, name: x.name })), () => []);
+    const p = Promise.all([get('collections'), get('playlists')]).then((r) => ({ collections: r[0], playlists: r[1] }));
+    nhGs.lists[lib.id] = { at: Date.now(), p: p };
+    return p;
   }
 
   function nhGsRun(q) {
     const seq = ++nhGs.seq;
+    if (nhGs.abort) nhGs.abort.abort();
+    const ctl = nhGs.abort = new AbortController();
     nhGs.fetching = true;
     nhRsItems(); // warm the ratings map so result rows can carry stars (A7)
     nhGsRender();
     nhGsLibs().then((libs) => {
-      if (!libs || seq !== nhGs.seq) return;
-      const tok = nhSrToken();
-      Promise.all(libs.map((lib) =>
-        fetch('/api/libraries/' + lib.id + '/search?q=' + encodeURIComponent(q) + '&limit=8', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include' })
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
-          .then((j) => ({ lib: lib, j: j }))
-      )).then((res) => {
+      if (seq !== nhGs.seq) return;
+      if (!libs) { nhGs.fetching = false; nhGsRender(); return; }
+      const cur = NH3.libId(), tok = nhSrToken();
+      // the library you are in comes first, the others in their own order
+      const list = libs.slice().sort((a, b) => (b.id === cur) - (a.id === cur));
+      const res = list.map(() => null), low = q.toLowerCase();
+      let left = list.length;
+      let forkMore = null; // hobesman fork: exact hits plus similar matches (theme/custom.js)
+      const show = () => {
         if (seq !== nhGs.seq) return;
-        nhGs.fetching = false;
-        nhGs.results = nhGsMerge(res);
+        const was = nhGs.flat[nhGs.sel];
+        nhGs.fetching = left > 0;
+        nhGs.results = Object.assign(nhGsMerge(res), forkMore);
         nhGs.sel = -1;
         nhGsRender();
+        if (was) { nhGs.sel = nhGs.flat.findIndex((t) => t.path === was.path); nhGsMark(); }
+      };
+      list.forEach((lib, i) => {
+        fetch('/api/libraries/' + lib.id + '/search?q=' + encodeURIComponent(q) + '&limit=8', { headers: { Authorization: 'Bearer ' + tok }, credentials: 'include', signal: ctl.signal })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+          .then((j) => {
+            if (seq !== nhGs.seq) return;
+            res[i] = { lib: lib, j: j };
+            left--;
+            // an empty first answer is not "no results" while others are still out
+            show();
+            if (left) return;
+            if (window.__nhForkGsMore) window.__nhForkGsMore(q, nhGs.results, list, tok).then((m) => { if (m && seq === nhGs.seq) { forkMore = m; show(); } }, () => {}); // hobesman fork hook (theme/custom.js)
+            list.forEach((l, k) => nhGsLists(l).then((x) => {
+              if (seq !== nhGs.seq) return;
+              const hit = (a) => a.filter((e) => String(e.name || '').toLowerCase().indexOf(low) !== -1).slice(0, 8);
+              const c = hit(x.collections), p = hit(x.playlists);
+              if (!c.length && !p.length) return;
+              res[k] = { lib: l, j: Object.assign({}, res[k] && res[k].j, { collections: c, playlists: p }) };
+              show();
+            }));
+          });
       });
     });
   }
 
   function nhGsGo(t) {
+    const input = nhGs.input;
+    if (input) { input.value = ''; nhGsOnInput(input); input.blur(); }
     nhGsClose();
-    try {
-      const r = window.$nuxt.$router;
-      if (t.itemId) r.push('/item/' + t.itemId);
-      else if (t.seriesId) r.push('/library/' + t.lib.id + '/series/' + t.seriesId);
-      else if (t.authorId) r.push('/author/' + t.authorId);
-    } catch (e) {}
+    NH3.go(t.path);
+    // phones: leave ABS's search mode, as its own box does
+    const back = document.querySelector('header.box-shadow-appbar .shrink-0.md\\:hidden button');
+    if (input && back && back.offsetParent && back.closest('div.shrink-0').nextElementSibling && back.closest('div.shrink-0').nextElementSibling.contains(input)) back.click();
   }
 
   function nhGsClose() {
@@ -4837,122 +5109,73 @@
 
   function nhGsRender() {
     if (!nhGs.open) return;
-    const input = document.querySelector('#appbar form[role="search"] input');
-    const wrap = input && input.closest('form') && input.closest('form').parentElement;
+    const wrap = nhGs.input && nhGs.input.isConnected && nhGs.input.closest('.nh-gs-box');
     if (!wrap) return;
     let panel = document.getElementById('nh-gs-panel');
-    if (!panel) {
+    // phones: the top bar cuts off whatever hangs below it, so the list lives on the page there
+    const at = window.innerWidth < 768 ? document.body : wrap;
+    if (!panel || panel.parentElement !== at) {
+      if (panel) panel.remove();
       panel = document.createElement('div');
       panel.id = 'nh-gs-panel';
       // mousedown, not click: it fires before the input's blur can close us
       panel.addEventListener('mousedown', (e) => e.preventDefault());
-      wrap.appendChild(panel);
+      at.appendChild(panel);
     }
-    panel.textContent = '';
-    const T = nhGsT();
+    const T = nhGsT(), W = window.$nuxt.$strings, r = nhGs.results || {};
     const multiLib = nhGs.libs && nhGs.libs.length > 1;
+    const box = document.createDocumentFragment();
     nhGs.flat = [];
-
-    if (nhGs.fetching && !nhGs.results) {
-      const m = document.createElement('div');
-      m.className = 'nh-gs-msg';
-      m.textContent = T.gsSearching || PANEL_T.en.gsSearching;
-      panel.appendChild(m);
-      return;
-    }
-    const r = nhGs.results || { books: [], series: [], authors: [] };
-    if (!r.books.length && !r.series.length && !r.authors.length) {
-      const m = document.createElement('div');
-      m.className = 'nh-gs-msg';
-      m.textContent = T.gsNoResults || PANEL_T.en.gsNoResults;
-      panel.appendChild(m);
-      return;
-    }
-
-    const addHead = (txt) => {
-      const hd = document.createElement('div');
-      hd.className = 'nh-gs-head';
-      hd.textContent = txt;
-      panel.appendChild(hd);
-    };
-    const addRow = (target, build) => {
-      const row = document.createElement('div');
-      row.className = 'nh-gs-row';
-      row.dataset.idx = String(nhGs.flat.length);
-      nhGs.flat.push(target);
-      build(row);
-      row.addEventListener('click', () => nhGsGo(target));
-      row.addEventListener('mousemove', () => {
-        const i = Number(row.dataset.idx);
-        if (nhGs.sel !== i) { nhGs.sel = i; nhGsMark(); }
-      });
-      panel.appendChild(row);
-    };
-
-    if (r.books.length) {
-      addHead(T.gsBooks || PANEL_T.en.gsBooks);
-      r.books.forEach((b) => {
-        addRow(b.copies[0], (row) => {
-          const img = document.createElement('img');
-          img.className = 'nh-gs-cover';
-          img.loading = 'lazy';
-          img.src = '/api/items/' + b.copies[0].itemId + '/cover?width=120';
+    const mk = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+    const section = (list, head, icon) => {
+      if (!list || !list.length) return;
+      box.appendChild(mk('div', 'nh-gs-head', head));
+      list.forEach((x) => {
+        const c0 = x.copies[0], idx = nhGs.flat.length;
+        nhGs.flat.push(c0);
+        const row = mk('div', 'nh-gs-row');
+        row.dataset.idx = String(idx);
+        if (c0.itemId) {
+          const img = mk('img', 'nh-gs-cover');
+          img.loading = 'lazy'; img.alt = '';
           img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
+          img.src = NH3.base + '/api/items/' + c0.itemId + '/cover?width=120';
           row.appendChild(img);
-          const txt = document.createElement('div');
-          txt.className = 'nh-gs-text';
-          const t1 = document.createElement('p');
-          t1.className = 'nh-gs-title';
-          t1.textContent = b.title;
-          const t2 = document.createElement('p');
-          t2.className = 'nh-gs-sub';
-          t2.textContent = b.author;
-          txt.appendChild(t1);
-          txt.appendChild(t2);
-          // Search spans every library, so the gate is the HIT's library, not the
-          // one being browsed.
-          if (nhSettings.showRatings !== false && nhSettings.showCardRatings !== false
-              && nhRatingsLibOn(b.copies[0].lib && b.copies[0].lib.id)) {
-            const rr = nhRsAvg(b.copies[0].itemId);
-            if (rr) txt.appendChild(nhCrStarsEl(rr, 'nh-gs-stars'));
-          }
-          row.appendChild(txt);
-          if (multiLib) {
-            const chips = document.createElement('div');
-            chips.className = 'nh-gs-chips';
-            b.copies.forEach((c) => chips.appendChild(nhGsChip(c, c.lib.name, b.copies.length === 1)));
-            row.appendChild(chips);
-          }
-        });
-      });
-    }
-    const entitySection = (list, headTxt, icon) => {
-      if (!list.length) return;
-      addHead(headTxt);
-      list.forEach((s) => {
-        addRow(s.copies[0], (row) => {
-          const ic = document.createElement('span');
-          ic.className = 'nh-gs-icon material-symbols';
-          ic.textContent = icon;
-          row.appendChild(ic);
-          const txt = document.createElement('div');
-          txt.className = 'nh-gs-text';
-          const t1 = document.createElement('p');
-          t1.className = 'nh-gs-title';
-          t1.textContent = s.name;
-          txt.appendChild(t1);
-          row.appendChild(txt);
-          if (multiLib) {
-            const chips = document.createElement('div');
-            chips.className = 'nh-gs-chips';
-            s.copies.forEach((c) => chips.appendChild(nhGsChip(c, c.lib.name, s.copies.length === 1)));
-            row.appendChild(chips);
-          }
-        });
+        } else row.appendChild(mk('span', 'nh-gs-icon material-symbols', icon));
+        const txt = mk('div', 'nh-gs-text');
+        txt.appendChild(mk('p', 'nh-gs-title', x.title || x.name));
+        // a hit in the subtitle: show it, or the row looks like a mistake
+        const low = nhGs.q.trim().toLowerCase(), inSub = x.subtitle && x.title.toLowerCase().indexOf(low) < 0 && x.subtitle.toLowerCase().indexOf(low) >= 0;
+        if (inSub) txt.appendChild(mk('p', 'nh-gs-sub', x.subtitle));
+        if (x.author) txt.appendChild(mk('p', 'nh-gs-sub', x.author));
+        // Search spans every library, so the gate is the HIT's library, not the
+        // one being browsed.
+        if (c0.itemId && list === r.books && nhSettings.showRatings !== false && nhSettings.showCardRatings !== false && nhRatingsLibOn(c0.lib.id)) {
+          const rr = nhRsAvg(c0.itemId);
+          if (rr) txt.appendChild(nhCrStarsEl(rr, 'nh-gs-stars'));
+        }
+        row.appendChild(txt);
+        if (multiLib) {
+          const chips = mk('div', 'nh-gs-chips');
+          x.copies.forEach((c) => chips.appendChild(nhGsChip(c, c.lib.name, x.copies.length === 1)));
+          row.appendChild(chips);
+        }
+        row.addEventListener('click', () => nhGsGo(c0));
+        row.addEventListener('mousemove', () => { if (nhGs.sel !== idx) { nhGs.sel = idx; nhGsMark(); } });
+        box.appendChild(row);
       });
     };
-    entitySection(r.series, T.gsSeries || PANEL_T.en.gsSeries, 'stacks');
-    entitySection(r.authors, T.gsAuthors || PANEL_T.en.gsAuthors, 'person');
+    section(r.books, T.gsBooks || PANEL_T.en.gsBooks);
+    section(r.series, T.gsSeries || PANEL_T.en.gsSeries, 'stacks');
+    section(r.authors, T.gsAuthors || PANEL_T.en.gsAuthors, 'person');
+    section(r.narrators, W.LabelNarrators, 'mic');
+    section(r.episodes, W.LabelEpisodes);
+    section(r.collections, W.LabelCollections, 'collections_bookmark');
+    section(r.playlists, W.LabelPlaylists, 'queue_music');
+    section(r.tags, W.LabelTags, 'sell');
+    section(r.genres, W.LabelGenres, 'category');
+    if (!nhGs.flat.length) box.appendChild(mk('div', 'nh-gs-msg', nhGs.fetching ? (T.gsSearching || PANEL_T.en.gsSearching) : (T.gsNoResults || PANEL_T.en.gsNoResults)));
+    panel.replaceChildren(box);
     nhGsMark();
   }
 
@@ -4970,15 +5193,19 @@
     const q = input.value.trim();
     nhGs.q = input.value;
     clearTimeout(nhGs.timer);
+    const x = input.closest('.nh-gs-box').querySelector('.nh-gs-x');
+    if (x) nh3Cls(x, 'toggle', 'nh-on', !!input.value);
     if (q.length < 2) {
       nhGs.seq++;
+      if (nhGs.abort) nhGs.abort.abort();
       nhGs.results = null;
       nhGs.fetching = false;
       nhGsClose();
       return;
     }
     nhGs.open = true;
-    nhGs.timer = setTimeout(() => nhGsRun(q), 300);
+    nhGs.fetching = true;
+    nhGs.timer = setTimeout(() => nhGsRun(q), 200);
     nhGsRender();
   }
 
@@ -4986,53 +5213,81 @@
   // ABS's native placeholder untouched.
   const NH_SEARCH_PH = { en: 'Search…', pl: 'Szukaj…', de: 'Suchen…', fr: 'Rechercher…', es: 'Buscar…', it: 'Cerca…', pt: 'Pesquisar…', nl: 'Zoeken…', cs: 'Hledat…', sk: 'Hľadať…', da: 'Søg…', sv: 'Sök…', no: 'Søk…', fi: 'Hae…', ru: 'Искать…', uk: 'Шукати…', be: 'Шукаць…', bg: 'Търсене…', hr: 'Traži…', sl: 'Išči…', hu: 'Keresés…', ro: 'Căutare…', lt: 'Ieškoti…', lv: 'Meklēt…', et: 'Otsi…', el: 'Αναζήτηση…', tr: 'Ara…', ca: 'Cerca…', eu: 'Bilatu…', is: 'Leita…', ja: '検索…', ko: '검색…', zh: '搜索…', ar: 'بحث…', he: 'חיפוש…', fa: 'جستجو…', hi: 'खोजें…', bn: 'খুঁজুন…', gu: 'શોધો…', vi: 'Tìm kiếm…' };
 
+  // ABS 3's box is React's: typing in it always starts ABS's own search. So ours is
+  // a separate box in the same place, and ABS's is hidden while the switch is on.
   function nhGlobalSearch() {
     const on = nhSettings.globalSearch !== false;
-    nh3Cls(document.body, 'toggle', 'nh-global-search', on);
-    const input = document.querySelector('#appbar form[role="search"] input');
-    if (input) {
-      const ph = NH_SEARCH_PH[getUserLanguage().split('-')[0].toLowerCase()];
-      if (ph && input.placeholder !== ph) input.placeholder = ph;
+    const native = document.querySelector('header.box-shadow-appbar input[role="combobox"][aria-controls="global-search-menu"]');
+    const nframe = native && native.closest('[cy-id="control-wrapper"]'), host = nframe && nframe.parentElement;
+    let box = document.querySelector('header.box-shadow-appbar .nh-gs-box');
+    if (!on || !host) {
+      if (box) { nhGsClose(); if (box.parentElement) box.parentElement.classList.remove('nh-gs-host'); box.remove(); nhGs.input = null; nhGs.q = ''; }
+      return;
     }
-    if (!on) { nhGsClose(); return; }
-    if (!input) { nhGsClose(); return; }
-
-    if (input.dataset.nhGsHooked !== '1') {
-      input.dataset.nhGsHooked = '1';
-      input.addEventListener('input', () => { if (nhSettings.globalSearch !== false) nhGsOnInput(input); });
-      input.addEventListener('focus', () => {
-        if (nhSettings.globalSearch !== false && nhGs.q.trim().length >= 2) { nhGs.open = true; nhGsRender(); }
-      });
-      input.addEventListener('blur', () => setTimeout(() => {
-        if (document.activeElement !== input) nhGsClose();
-      }, 150));
-      input.addEventListener('keydown', (e) => {
-        if (nhSettings.globalSearch !== false) {
-          if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); }
-          if (!nhGs.open) return;
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault(); e.stopPropagation();
-            const n = nhGs.flat.length;
-            if (!n) return;
-            nhGs.sel = e.key === 'ArrowDown' ? (nhGs.sel + 1) % n : (nhGs.sel - 1 + n) % n;
-            nhGsMark();
-          } else if (e.key === 'Enter') {
-            const t = nhGs.flat[nhGs.sel >= 0 ? nhGs.sel : 0];
-            if (t) nhGsGo(t);
-          } else if (e.key === 'Escape') {
-            e.preventDefault(); e.stopPropagation();
-            nhGsClose();
-          }
-        }
-      }, true);
-      const form = input.closest('form');
-      if (form) form.addEventListener('submit', (e) => { if (nhSettings.globalSearch !== false) e.preventDefault(); });
-    }
-
-    // The native clear button (×) empties the input through Vue without firing
-    // an input event at us, resync when the DOM value diverges from ours.
-    if (input.value !== nhGs.q) nhGsOnInput(input);
+    if (box && box.parentElement === host) return;
+    if (box) box.remove();
+    box = document.createElement('div');
+    box.className = 'nh-gs-box';
+    const frame = nframe.cloneNode(false);
+    frame.removeAttribute('cy-id');
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = native.className;
+    input.id = 'nh-gs-input';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('aria-label', native.getAttribute('aria-label') || '');
+    input.placeholder = NH_SEARCH_PH[NH3.lang().split('-')[0].toLowerCase()] || native.placeholder;
+    frame.appendChild(input);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'nh-gs-x';
+    x.innerHTML = '<span class="material-symbols nh-gs-i1">search</span><span class="material-symbols nh-gs-i2">close</span>';
+    x.setAttribute('aria-label', window.$nuxt.$strings.ButtonCancel || '');
+    x.addEventListener('mousedown', (e) => e.preventDefault());
+    x.addEventListener('click', () => { input.value = ''; nhGsOnInput(input); input.focus(); });
+    box.appendChild(frame);
+    box.appendChild(x);
+    nhGs.input = input;
+    input.addEventListener('input', () => nhGsOnInput(input));
+    input.addEventListener('focus', () => { if (nhGs.q.trim().length >= 2) { nhGs.open = true; nhGsRender(); } });
+    input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) nhGsClose(); }, 150));
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      const n = nhGs.flat.length;
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && nhGs.open) {
+        e.preventDefault();
+        if (!n) return;
+        nhGs.sel = e.key === 'ArrowDown' ? (nhGs.sel + 1) % n : (nhGs.sel <= 0 ? n - 1 : nhGs.sel - 1);
+        nhGsMark();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = input.value.trim(), t = nhGs.open && nhGs.sel >= 0 && nhGs.flat[nhGs.sel];
+        if (t) nhGsGo(t);
+        else if (q) nhGsGo({ path: '/library/' + NH3.libId() + '/search?q=' + encodeURIComponent(q) }); // ABS's full results page
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        nhGsClose();
+        input.blur();
+      }
+    });
+    const focused = document.activeElement === native, typed = native.value;
+    host.appendChild(box);
+    host.classList.add('nh-gs-host');
+    if (typed) { input.value = typed; nhGsOnInput(input); }
+    if (focused) input.focus({ preventScroll: true });
   }
+  // phones: ABS mounts its box on a tap and focuses it at once; take over in the same
+  // moment, or the keyboard would close again
+  document.addEventListener('focusin', (e) => {
+    if (NH3.ready && e.target.matches && e.target.matches('header.box-shadow-appbar input[aria-controls="global-search-menu"]')) { try { nhGlobalSearch(); } catch (err) {} }
+  });
+  // usually it is the same box, only shown: ABS's focus call lands on its hidden one
+  let nhGsWasOff = false;
+  const nhGsShown = () => !!(nhGs.input && nhGs.input.getClientRects().length);
+  window.addEventListener('click', () => { nhGsWasOff = !nhGsShown(); }, true);
+  window.addEventListener('click', () => { if (nhGsWasOff && nhGsShown() && window.innerWidth < 768) nhGs.input.focus({ preventScroll: true }); nhGsWasOff = false; });
 
 
   // ######## ported from ABS 2: series covers (lines 6040-6231) ########
@@ -6310,11 +6565,19 @@
       nhCmAutoRefresh();
     });
   }
+  // Server saves go out one after the other. Two switches clicked quickly used to
+  // send two saves at once, and the older one could land last and win.
+  let nhSrvLast = Promise.resolve();
+  function nhSrvQueue(job) {
+    const run = nhSrvLast.then(job);
+    nhSrvLast = run.catch(() => {});
+    return run;
+  }
   // One or a few server-config keys changed WITHOUT writing back this page's
   // possibly stale copy of everything else: read the file fresh, merge, save.
   function nhSrvCfgPatch(patch) {
     const H = { Authorization: 'Bearer ' + nhSrToken() };
-    return fetch('/_nh/server-config.json?ts=' + Date.now(), { headers: H, cache: 'no-store' })
+    return nhSrvQueue(() => fetch('/_nh/server-config.json?ts=' + Date.now(), { headers: H, cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
       .then((cur) => {
         const merged = Object.assign({}, cur && typeof cur === 'object' ? cur : {});
@@ -6322,7 +6585,7 @@
         delete merged.themeVersion;
         return fetch('/_nh/data/server-config.json', { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify(merged) })
           .then((r) => { if (r.ok) Object.keys(patch).forEach((k) => { if (patch[k] === undefined) delete uiServerSettings[k]; else uiServerSettings[k] = patch[k]; }); return { ok: r.ok, cfg: merged }; });
-      });
+      }));
   }
   // Automatic number refresh (#40): every 30 or 90 days, set on the Goodreads
   // card. Nothing on the server can start it by itself, so the first admin
@@ -6826,7 +7089,7 @@
       const raw = parseFloat(cell(col.stars));
       if (!isFinite(raw) || raw <= 0) { out.unrated++; continue; }
       // The store takes quarter steps, which is exactly StoryGraph's own precision,
-      // so a 3.75 survives intact. Goodreads only ever exports whole stars.
+      // so a 3.75 survives intact. Goodreads has quarter stars too since October 2026.
       const stars = Math.max(0.25, Math.min(5, Math.round(raw * 4) / 4));
       const title = cell(col.title);
       if (!title) { out.unrated++; continue; }
@@ -7094,6 +7357,290 @@
     fetchIndex: nhImpFetchIndex, fetchMine: nhImpFetchMine, write: nhImpWrite,
     open: nhImpOpen
   };
+
+  // ===================== GOODREADS + STORYGRAPH EXPORT =====================
+  // Goodreads closed its API and StoryGraph never had one, so nothing can be sent
+  // there live. This makes the CSV their import pages take: rated and finished books,
+  // in quarter stars (Goodreads has those since October 2026).
+  // Goodreads finds a book by ISBN, or by the Audible ASIN in the same column; books
+  // with neither are listed apart, because it would drop them without a word.
+  // StoryGraph takes a copy of the Goodreads file (its own template, all 24 columns)
+  // and the ISBN is optional there, so books without one go along but are listed apart.
+  // What went into a file is remembered per user as short fingerprints of
+  // book + stars + finish date (+ review), so a changed rating counts as new again.
+  const NH_GR_CAP = 1200; // per site, 4 characters each: the server takes 16 KB of settings in all
+  const NH_GR_TO = {
+    gr: { name: 'Goodreads', mem: 'grDone', none: 'grNone', noneHint: 'grNoneHint', rev: 'grRev', saved: 'grSaved', open: 'grOpen',
+      file: 'goodreads-import.csv', url: 'https://www.goodreads.com/review/import', find: 'https://www.goodreads.com/search?q=' },
+    sg: { name: 'StoryGraph', mem: 'sgDone', none: 'sgNone', noneHint: 'sgNoneHint', rev: 'sgRev', saved: 'sgSaved', open: 'sgOpen',
+      file: 'storygraph-import.csv', url: 'https://app.thestorygraph.com/import-goodreads', find: 'https://app.thestorygraph.com/browse?search_term=', loose: true }
+  };
+  const nhGr = { busy: false };
+
+  function nhGrHash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h = (h ^ (h >>> 24)) & 0xffffff;
+    const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    return A[h >> 18] + A[(h >> 12) & 63] + A[(h >> 6) & 63] + A[h & 63];
+  }
+  const nhGrLocalKey = (to) => (to.loose ? 'nh-sg-done-' : 'nh-gr-done-') + nhImpMe();
+  function nhGrLoad(to) {
+    const out = {};
+    let local = '';
+    try { local = localStorage.getItem(nhGrLocalKey(to)) || ''; } catch (e) {}
+    [String(nhSettings[to.mem] || ''), local].forEach((s) => {
+      for (let i = 0; i + 4 <= s.length; i += 4) out[s.slice(i, i + 4)] = 1;
+    });
+    return out;
+  }
+  function nhGrSave(to, list) {
+    try { localStorage.setItem(nhGrLocalKey(to), list.join('')); } catch (e) {}
+    nhSettings[to.mem] = list.slice(-NH_GR_CAP).join('');
+    saveSettings();
+  }
+
+  // a number Goodreads can look up: a real ISBN (the check digit has to fit), else the ASIN
+  function nhGrIdent(md) {
+    const parts = (String(md.isbn || '') + ' ' + String(md.asin || '')).split(/[\s,;|]+/);
+    for (let i = 0; i < parts.length; i++) {
+      const v = parts[i].toUpperCase().replace(/^ISBN:?/, '').replace(/-/g, '');
+      if (/^97[89][0-9]{10}$/.test(v)) {
+        let sum = 0;
+        for (let k = 0; k < 13; k++) sum += (+v[k]) * (k % 2 ? 3 : 1);
+        if (sum % 10 === 0) return v;
+      } else if (/^[0-9]{9}[0-9X]$/.test(v)) {
+        const i13 = nhIsbnTo13(v);
+        if (i13 && nhIsbnTo10(i13) === v) return i13;
+      }
+    }
+    return nhImpAsin(md.asin);
+  }
+  const nhGrStars = (v) => (v > 0 ? Math.max(0.25, Math.min(5, Math.round(v * 4) / 4)) : 0);
+  function nhGrDate(ts) {
+    if (!ts) return '';
+    const d = new Date(ts), p = (n) => (n < 10 ? '0' : '') + n;
+    return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate());
+  }
+  const nhGrIsbn = (r) => (/^97[89][0-9]{10}$/.test(r.ident) ? r.ident : '');
+  const nhGrMark = (r, rev) => nhGrHash([r.id, nhGrStars(r.stars), nhGrDate(r.read), rev && r.review ? r.review : ''].join('|'));
+
+  function nhGrCollect() {
+    const me = nhImpMe(), H = { headers: { Authorization: 'Bearer ' + nhSrToken() }, credentials: 'include' };
+    // a failed read must stop the export: a half list would look like a whole one
+    const get = (u) => fetch(u, H).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+    if (!me) return Promise.reject(new Error('no user'));
+    return Promise.all([
+      nhGsLibs().then((libs) => {
+        if (!libs) throw new Error('no libraries');
+        return Promise.all(libs.filter((l) => l.mt === 'book').map((l) => get('/api/libraries/' + l.id + '/items?limit=0').then((j) => ({ lib: l, items: j.results || [] }))));
+      }),
+      get('/_nh/api/ratings').then((j) => (j && j.items) || {}),
+      get('/api/me'),
+      get('/_nh/api/community').then((j) => (j && j.items) || {}).catch(() => ({}))
+    ]).then((res) => {
+      const read = {};
+      (res[2].mediaProgress || []).forEach((p) => { if (p.isFinished && !p.episodeId) read[p.libraryItemId] = p.finishedAt || p.lastUpdate || 0; });
+      const out = [], byKey = {};
+      const norm = (s) => String(s || '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      res[0].forEach((pack) => pack.items.forEach((it) => {
+        const rt = res[1][it.id] && res[1][it.id][me];
+        const stars = rt && typeof rt.stars === 'number' ? rt.stars : 0;
+        if (!stars && !(it.id in read)) return;
+        const md = (it.media && it.media.metadata) || {}, cm = res[3][it.id];
+        const row = {
+          id: it.id, libId: pack.lib.id, title: md.title || '', author: md.authorName || '', ident: nhGrIdent(md),
+          year: md.publishedYear || '', publisher: md.publisher || '', stars: stars, ts: (rt && rt.ts) || 0,
+          review: (rt && rt.review) || '', read: read[it.id] || 0, added: it.addedAt || 0,
+          url: cm && /^https:\/\/www\.goodreads\.com\//.test(cm.url || '') ? cm.url : ''
+        };
+        // the same book in two libraries is one book on Goodreads
+        const key = norm(md.title) ? [norm(md.title), norm(md.subtitle), norm(md.authorName)].join('|') : it.id;
+        const old = byKey[key];
+        if (!old) { byKey[key] = row; out.push(row); return; }
+        if ((!old.ident && row.ident) || (!nhGrIsbn(old) && nhGrIsbn(row))) { old.ident = row.ident; old.id = row.id; old.libId = row.libId; }
+        if (row.stars && (!old.stars || row.ts > old.ts)) { old.stars = row.stars; old.ts = row.ts; old.review = row.review; }
+        old.read = Math.max(old.read, row.read);
+        old.url = old.url || row.url;
+      }));
+      return out.sort((a, b) => a.title.localeCompare(b.title));
+    });
+  }
+
+  function nhGrCsv(rows, withReviews) {
+    const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const head = ['Title', 'Author', 'ISBN', 'My Rating', 'Average Rating', 'Publisher', 'Binding', 'Year Published', 'Original Publication Year', 'Date Read', 'Date Added', 'Bookshelves', 'My Review'];
+    return [head.join(',')].concat(rows.map((r) => [
+      r.title, r.author.split(', ')[0], r.ident, nhGrStars(r.stars) || '', '', r.publisher, 'Audiobook', r.year, '', nhGrDate(r.read), '', 'read',
+      withReviews ? r.review.replace(/</g, '&lt;').replace(/\r?\n/g, '<br/>') : ''
+    ].map(cell).join(','))).join('\r\n') + '\r\n';
+  }
+  // StoryGraph's own template: these headings, in this order. Title, Author, My Rating,
+  // Date Added, Exclusive Shelf and Read Count must never be empty.
+  function nhSgCsv(rows, withReviews) {
+    const cell = (v) => { const s = String(v == null ? '' : v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const head = 'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Bookshelves with positions,Exclusive Shelf,My Review,Spoiler,Private Notes,Read Count,Owned Copies';
+    return [head].concat(rows.map((r) => {
+      const who = r.author.split(', ');
+      return ['', r.title, who[0] || 'Unknown', '', who.slice(1).join(', '), '', nhGrIsbn(r), nhGrStars(r.stars), '', r.publisher, 'Audiobook', '', r.year, '',
+        nhGrDate(r.read), nhGrDate(r.added || r.read || Date.now()), '', '', 'read',
+        withReviews ? r.review.replace(/</g, '&lt;').replace(/\r?\n/g, '<br/>') : '', '', '', 1, 0].map(cell).join(',');
+    })).join('\r\n') + '\r\n';
+  }
+  function nhGrDownload(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  function nhGrStart(site, onlyNew, status) {
+    if (nhGr.busy) return;
+    nhGr.busy = true;
+    status.textContent = nhImpT()('impMatching');
+    nhGrCollect()
+      .then((rows) => { status.textContent = ''; nhGrOpen(NH_GR_TO[site], rows, onlyNew); })
+      .catch(() => { status.textContent = nhImpT()('impErrLoad'); })
+      .then(() => { nhGr.busy = false; });
+  }
+
+  function nhGrOpen(to, rows, onlyNew) {
+    nhImpClose();
+    const t = nhImpT(), done = nhGrLoad(to), state = { unrated: true, reviews: false }, picked = {};
+    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const btn = (cls, txt, fn) => { const b = el('button', cls, txt); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    const link = (cls, txt, href) => { const a = el('a', cls, txt); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+    const overlay = el('div', 'nh-gr');
+    overlay.id = 'nh-imp-modal';
+    const bg = el('div', 'nh-imp-bg'), box = el('div', 'nh-imp-box');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', to.name);
+    const onKey = (e) => {
+      if (!overlay.isConnected) { document.removeEventListener('keydown', onKey, true); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    };
+    const close = () => { document.removeEventListener('keydown', onKey, true); nhImpClose(); };
+    document.addEventListener('keydown', onKey, true);
+    bg.addEventListener('click', close);
+    const head = el('div', 'nh-imp-head');
+    head.appendChild(el('span', 'nh-imp-h', to.name));
+    const x = btn('nh-imp-x', '×', close);
+    x.setAttribute('aria-label', t('impCancel'));
+    head.appendChild(x);
+    const tiles = el('div', 'nh-imp-tiles'), opts = el('div', 'nh-imp-opts'), body = el('div', 'nh-imp-body');
+    const foot = el('div', 'nh-imp-foot'), note = el('div', 'nh-gr-note'), acts = el('div', 'nh-imp-acts');
+    const cancel = btn('nh-imp-cancel', t('impCancel'), close), go = btn('nh-imp-go', '', save);
+    acts.appendChild(cancel); acts.appendChild(go);
+    foot.appendChild(note); foot.appendChild(acts);
+    [head, tiles, opts, body, foot].forEach((n) => box.appendChild(n));
+    overlay.appendChild(bg); overlay.appendChild(box);
+
+    const itemUrl = (r) => (window.NH3 ? NH3.base + '/library/' + r.libId + '/item/' + r.id : getBaseNH() + '/item/' + r.id);
+    const option = (label, on, fn) => {
+      const w = el('label', 'nh-imp-opt'), c = el('input');
+      c.type = 'checkbox'; c.checked = on;
+      c.addEventListener('change', () => { fn(c.checked); render(); });
+      w.appendChild(c); w.appendChild(el('span', '', label));
+      opts.appendChild(w);
+    };
+    if (rows.some((r) => !r.stars)) option(t('grUnrated'), true, (v) => { state.unrated = v; });
+    if (rows.some((r) => r.review)) option(t(to.rev), false, (v) => { state.reviews = v; });
+
+    let groups;
+    const isOn = (r) => (r.id in picked ? picked[r.id] : !onlyNew || groups.old.indexOf(r) < 0);
+    const chosen = () => groups.fresh.concat(to.loose ? groups.none : [], groups.old).filter(isOn);
+    function count() {
+      const n = chosen().length;
+      go.textContent = nhImpFmt(t('grGo'), [n]);
+      go.disabled = !n;
+    }
+    function names(r) {
+      const s = el('span', 'nh-imp-src'), b = el('b');
+      b.appendChild(link('', r.title, itemUrl(r)));
+      s.appendChild(b); s.appendChild(el('i', '', r.author));
+      return s;
+    }
+    function section(key, list, hint, side, row) {
+      if (!list.length) return;
+      const sec = el('section', 'nh-imp-sec'), h = el('h3');
+      sec.dataset.group = key;
+      h.appendChild(el('span', '', t(key) + ' (' + list.length + ')'));
+      if (side) h.appendChild(side);
+      sec.appendChild(h);
+      if (hint) sec.appendChild(el('p', 'nh-imp-hint', hint));
+      list.forEach((r) => sec.appendChild(row(r)));
+      body.appendChild(sec);
+    }
+    const findLink = (r) => link('nh-gr-find', to.name + ' ↗', (!to.loose && r.url) || to.find + encodeURIComponent((r.title + ' ' + r.author.split(', ')[0]).trim()));
+    function pickRow(r) {
+      const row = el('div', 'nh-imp-row'), w = el('label', 'nh-imp-cbw'), c = el('input', 'nh-imp-cb');
+      c.type = 'checkbox'; c.checked = isOn(r);
+      c.setAttribute('aria-label', r.title);
+      c.addEventListener('change', () => { picked[r.id] = c.checked; count(); });
+      w.appendChild(c); row.appendChild(w);
+      const st = el('span', 'nh-imp-stars' + (r.stars ? '' : ' nh-gr-nostar'));
+      if (r.stars) st.textContent = nhImpStars(nhGrStars(r.stars));
+      row.appendChild(st);
+      row.appendChild(names(r));
+      row.appendChild(el('span', 'nh-gr-date', nhGrDate(r.read).replace(/\//g, '-')));
+      if (to.loose && !nhGrIsbn(r)) row.appendChild(findLink(r));
+      else row.appendChild(el('span', 'nh-imp-why', nhGrIsbn(r) ? 'ISBN' : 'ASIN'));
+      return row;
+    }
+    function noneRow(r) {
+      const row = el('div', 'nh-imp-row');
+      row.appendChild(el('span', 'nh-imp-stars' + (r.stars ? '' : ' nh-gr-nostar'), r.stars ? nhImpStars(r.stars) : ''));
+      row.appendChild(names(r));
+      row.appendChild(findLink(r));
+      return row;
+    }
+    const allBtn = (list) => btn('nh-imp-all', t('impAll'), () => {
+      const want = list.some((r) => !isOn(r));
+      list.forEach((r) => { picked[r.id] = want; });
+      render();
+    });
+    function render() {
+      const show = rows.filter((r) => r.stars || state.unrated), top = body.scrollTop;
+      groups = { fresh: [], old: [], none: [] };
+      show.forEach((r) => {
+        const old = done[nhGrMark(r, state.reviews)];
+        if (to.loose) (old ? groups.old : nhGrIsbn(r) ? groups.fresh : groups.none).push(r);
+        else (!r.ident ? groups.none : old ? groups.old : groups.fresh).push(r);
+      });
+      tiles.textContent = '';
+      [['fresh', 'grReady', ' nh-imp-ok'], ['none', to.none, ' nh-imp-warn'], ['old', 'grDone', '']].forEach((d) => {
+        const c = el('div', 'nh-imp-tile' + d[2]);
+        c.appendChild(el('div', 'nh-imp-tn', groups[d[0]].length)); c.appendChild(el('div', 'nh-imp-tl', t(d[1])));
+        tiles.appendChild(c);
+      });
+      body.textContent = '';
+      section('grReady', groups.fresh, '', allBtn(groups.fresh), pickRow);
+      if (to.loose) section(to.none, groups.none, t(to.noneHint), allBtn(groups.none), pickRow);
+      else section(to.none, groups.none, t(to.noneHint), btn('nh-imp-all nh-gr-list', t('grList'), () => nhGrDownload('goodreads-no-isbn.csv', nhGrCsv(groups.none, state.reviews))), noneRow);
+      section('grDone', groups.old, '', allBtn(groups.old), pickRow);
+      body.scrollTop = top;
+      count();
+    }
+    function save() {
+      const list = chosen();
+      if (!list.length) return;
+      nhGrDownload(to.file, (to.loose ? nhSgCsv : nhGrCsv)(list, state.reviews));
+      // keep the marks that still fit a book, drop the ones a newer rating replaced
+      const keep = {};
+      rows.forEach((r) => [false, true].forEach((v) => { const m = nhGrMark(r, v); if (done[m]) keep[m] = 1; }));
+      list.forEach((r) => { const m = nhGrMark(r, state.reviews); delete keep[m]; keep[m] = 1; });
+      nhGrSave(to, Object.keys(keep));
+      note.textContent = nhImpFmt(t(to.saved), [list.length]);
+      cancel.textContent = t('impCloseBtn');
+      go.replaceWith(link('nh-imp-go', t(to.open), to.url));
+      box.classList.add('nh-gr-saved');
+    }
+    render();
+    document.body.appendChild(overlay);
+    nhModalLock();
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true });
+  }
 
   // --- the review dialog -------------------------------------------------------
   // A dry run is the whole feature: fuzzy matching against someone's library WILL
@@ -7522,12 +8069,6 @@
     if (!host || host.dataset.nhImp) return;
     host.dataset.nhImp = '1';
     const t = nhImpT();
-    // the supported sources, spelled out above the button (Pawel) - brand
-    // names, no translation needed
-    const srcs = document.createElement('div');
-    srcs.className = 'nh-imp-srcs';
-    srcs.textContent = 'Goodreads · StoryGraph · Hardcover';
-    host.appendChild(srcs);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'nh-imp-btn';
@@ -7919,6 +8460,8 @@
       seq: m2 ? parseFloat(m2[2]) : Infinity,
     };
   }
+  // versions of one book count as one (books.js)
+  const nhLfOnce = (l) => (nhLf.mode !== 'series' && NH3.books ? NH3.books.fold(l) : l);
   function nhLfProgressOf(pgMap, id) { return pgMap[id] || 'none'; }
   function nhLfProgressMap() {
     const map = {};
@@ -7928,6 +8471,8 @@
         map[p.libraryItemId] = p.isFinished ? 'finished' : ((p.progress || 0) > 0 ? 'progress' : 'none');
       });
     } catch (e) {}
+    const my = NH3.mine ? NH3.mine.state().items : {};
+    Object.keys(my).forEach((id) => { if (my[id].d && map[id] !== 'finished') map[id] = 'dnf'; });
     return map;
   }
   // What a series counts as, from its member books: done / started / untouched.
@@ -7936,7 +8481,7 @@
     const ids = (li.books || []).map((b) => b.id || b.libraryItemId).filter(Boolean);
     if (!ids.length) return 'none';
     let done = 0, started = 0;
-    ids.forEach((id) => { const s = pg[id]; if (s === 'finished') done++; else if (s === 'progress') started++; });
+    ids.forEach((id) => { const s = pg[id]; if (s === 'finished') done++; else if (s === 'progress' || s === 'dnf') started++; });
     if (done === ids.length) return 'finished';
     return (done || started) ? 'progress' : 'none';
   }
@@ -8028,7 +8573,7 @@
       const order = (dim === 'tracks' ? NH_LF_TRACKS : NH_LF_MISSING).map((x) => x[0]);
       vals.sort((a, b) => order.indexOf(a.v) - order.indexOf(b.v));
     } else if (dim === 'progress') {
-      const order = { finished: 0, progress: 1, none: 2 };
+      const order = { finished: 0, progress: 1, dnf: 2, none: 3 };
       vals.sort((a, b) => (order[a.v] === undefined ? 9 : order[a.v]) - (order[b.v] === undefined ? 9 : order[b.v]));
     } else if (dim === 'decade') vals.sort((a, b) => b.v.localeCompare(a.v));
     else if (dim === 'format') {
@@ -8053,6 +8598,7 @@
     if (dim === 'progress') {
       return v === 'finished' ? (T.lfPgFinished || PANEL_T.en.lfPgFinished)
         : v === 'progress' ? (T.lfPgInProgress || PANEL_T.en.lfPgInProgress)
+        : v === 'dnf' ? T.dnfName
         : (T.lfPgNot || PANEL_T.en.lfPgNot);
     }
     if (dim === 'format') {
@@ -9206,7 +9752,7 @@
       foot.appendChild(done);
     }
     const txt = (nhLf.view && nhLf.items)
-      ? nhFfT('mfShowing').replace('{n}', nhLf.view.length).replace('{t}', nhLf.items.length)
+      ? nhFfT('mfShowing').replace('{n}', nhLfOnce(nhLf.view).length).replace('{t}', nhLfOnce(nhLf.items).length)
       : '';
     if (info.textContent !== txt) info.textContent = txt;
   }
@@ -9267,11 +9813,6 @@
     });
     nh3Cls(document.body, 'add', 'nh-ff-active');
   }
-
-  // hobesman fork: write text only when it differs. Any text write is a DOM change,
-  // and app.js's observer queues the next pass on those, so an unconditional write
-  // from a pass keeps the passes running nonstop (measured: 30 a second, idle).
-  function nhForkSetText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
 
   function nhLibFilter() {
     const m = location.pathname.match(/\/library\/([^/]+)\/(?:items|(series))\/?$/);
@@ -9421,7 +9962,8 @@
         nhLfEnsureLibTotal(libId);
         const tp = toolbar.querySelector('p > span');
         const shown = tp ? ((tp.textContent.match(/[\d.,\s]+/) || ['…'])[0].trim() || '…') : '…';
-        nhForkSetText(cnt, shown + ' / ' + (nhLf.libTotal === null ? '…' : nhLf.libTotal)); // hobesman fork
+        const cntTxt = shown + ' / ' + (nhLf.libTotal === null ? '…' : nhLf.libTotal);
+        if (cnt.textContent !== cntTxt) cnt.textContent = cntTxt;
       }
       nhLfRelease(vm);
       return;
@@ -9436,7 +9978,7 @@
     const needRs = !!(nhLf.filter || nhLf.who || nhLf.sorts.some((s) => s.d === 'rating'));
     const cmReady = nhCmItems();
     const needCm = !!(nhLf.filters.community || nhLf.sorts.some((s) => s.d === 'community'));
-    if (!nhLf.items || (needRs && !rsReady) || (needCm && !cmReady)) { nhForkSetText(cnt, '…'); return; } // native shelf stays until ready
+    if (!nhLf.items || (needRs && !rsReady) || (needCm && !cmReady)) { nhTxt(cnt, '…'); return; } // native shelf stays until ready
 
     // Build the composed view (full minified item objects, the same shape the
     // shelf fetches itself, so it can render them natively).
@@ -9538,12 +10080,13 @@
       nhLf.view = list.map((x) => x.e);
       nhLf.needReset = true;
     }
-    nhForkSetText(cnt, nhLf.view.length + ' / ' + nhLf.items.length); // hobesman fork
+    const shown = nhLfOnce(nhLf.view);
+    nhTxt(cnt, shown.length + ' / ' + nhLfOnce(nhLf.items).length);
 
     // ABS 3: its grid is fed by the Next server, so the composed list gets our own
     // grid in its place (nh3LfGrid), same cards, badges and play button.
     if (nhLf.needReset) nhLf.needReset = false;
-    nh3LfGrid(nhLf.view, nhLf.mode);
+    nh3LfGrid(shown, nhLf.mode);
     nhLfEmptyState(nhLf.view.length === 0);
   }
 
@@ -9868,6 +10411,7 @@
     try { prog = (NH3.user && NH3.user.mediaProgress) || []; } catch (e) {}
     const finished = {};
     prog.forEach((x) => { if (x && x.isFinished) finished[x.libraryItemId] = 1; });
+    rows.forEach((x) => { if (nh3Dnf(x.id)) finished[x.id] = 1; }); // given up on: passed over too
     const all = rows.map((it) => ({
       id: it.id,
       title: (it.media && it.media.metadata && it.media.metadata.title) || '',
@@ -10485,7 +11029,7 @@
     try { prog = window.$nuxt.$store.state.user.user.mediaProgress || []; } catch (e) {}
     const now = Date.now();
     return prog.filter((x) => {
-      if (!x || x.isFinished || !x.libraryItemId || x.episodeId) return false;
+      if (!x || x.isFinished || !x.libraryItemId || x.episodeId || nh3Dnf(x.libraryItemId)) return false;
       const p = Math.max(x.progress || 0, x.ebookProgress || 0);
       if (p < NH_ALMOST_MIN || p >= 1) return false;
       const lu = x.lastUpdate || 0;
@@ -12811,71 +13355,161 @@
     });
   }
 
-  // Reorder UI in the settings panel. Sections and their labels come from the
-  // last home page that was rendered (cached), so the list reads in whatever
-  // language ABS is showing rather than needing its own translations.
+  // The home rows in one list (Pawel: it used to be a "hide" list and an order list).
+  // Names come from the last home page that was drawn, so they read like the page does;
+  // rows that are switched off, or empty right now, keep their place with a name of ours.
+  function nhHomeRowDefs() {
+    const T = nhGsT();
+    const word = (k) => { try { return window.$nuxt.$strings[k] || ''; } catch (e) { return ''; } };
+    const hide = (k) => ({ get: () => !nhSettings[k], set: (on) => { nhSettings[k] = !on; } });
+    const show = (k) => ({ get: () => nhSettings[k] !== false, set: (on) => { nhSettings[k] = on; } });
+    const rs = nhSettings.showCustomRecentSeries && nhSettings.customSeriesCards !== false ? 'nh-recent-series-row' : 'recent-series';
+    return [
+      // Up next stands in for Continue Series (the same books): one or the other, or neither
+      { key: 'nh-up-next-row', label: T.unTitle, get: () => nhSettings.showUpNext !== false && !nhSettings.hideHomeContinueSeries, set: (on) => { nhSettings.showUpNext = on; nhSettings.hideHomeContinueSeries = !on; } },
+      Object.assign({ key: 'continue-series', label: word('LabelContinueSeries') }, { get: () => !nhSettings.hideHomeContinueSeries && nhSettings.showUpNext === false, set: (on) => { nhSettings.hideHomeContinueSeries = !on; nhSettings.showUpNext = false; } }),
+      Object.assign({ key: 'recently-added', label: word('LabelRecentlyAdded') }, hide('hideHomeRecentlyAdded')),
+      Object.assign({ key: rs, label: T.rsCard }, hide('hideHomeRecentSeries')),
+      Object.assign({ key: 'discover', label: word('LabelDiscover') }, hide('hideHomeDiscover')),
+      Object.assign({ key: 'listen-again', label: word('LabelListenAgain') }, hide('hideHomeListenAgain')),
+      Object.assign({ key: 'newest-authors', label: word('LabelNewestAuthors') }, hide('hideHomeNewAuthors')),
+      Object.assign({ key: 'nh-rate-finished-row', label: T.rfTitle }, show('showRateFinished')),
+      Object.assign({ key: 'nh-mark-finished-row', label: T.ysMarkDone }, show('showMarkFinished')),
+    ];
+  }
   function nhHomeOrderUI(host) {
     const T = nhGsT();
     const wrap = document.createElement('div');
     wrap.className = 'nh-ho-wrap';
-    const lbl = document.createElement('div');
-    lbl.className = 'nh-ho-lbl';
-    lbl.textContent = T.hoTitle || PANEL_T.en.hoTitle;
-    wrap.appendChild(lbl);
     const list = document.createElement('div');
     list.className = 'nh-ho-list';
     wrap.appendChild(list);
+    let dragging = false;
+    const MEM = 'nh-home-rows'; // the last list, so a row keeps its place while it is off
+    const read = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 
     const render = () => {
-      let known = [];
-      try { known = JSON.parse(localStorage.getItem('nh-home-sections') || '[]') || []; } catch (e) {}
-      if (!known.length) {
-        list.innerHTML = '';
-        const p = document.createElement('p');
-        p.className = 'nh-ho-empty';
-        p.textContent = T.hoEmpty || PANEL_T.en.hoEmpty;
-        list.appendChild(p);
-        return;
-      }
+      if (dragging) return;
+      const defs = nhHomeRowDefs();
+      const def = {}; defs.forEach((d) => { def[d.key] = d; });
+      const twin = { 'recent-series': 'nh-recent-series-row', 'nh-recent-series-row': 'recent-series' };
+      const stale = (k) => twin[k] && !def[k]; // the other form of Recent series
+      const rows = read('nh-home-sections').filter((r) => r && r.key && !stale(r.key));
+      const put = (r, prev) => {
+        if (rows.some((x) => x.key === r.key)) return;
+        const at = prev ? rows.findIndex((x) => x.key === prev) : -1;
+        rows.splice(at >= 0 ? at + 1 : rows.length, 0, r);
+      };
+      const mem = read(MEM).filter((r) => r && r.key && def[r.key]);
+      mem.forEach((r, i) => put({ key: r.key, label: def[r.key].label || r.label }, i ? mem[i - 1].key : ''));
+      defs.forEach((d) => put({ key: d.key, label: d.label }));
       const saved = Array.isArray(nhSettings.homeOrder) ? nhSettings.homeOrder : [];
       const rank = {}; saved.forEach((k, i) => { rank[k] = i; });
-      const rows = known.slice().sort((a, b) => {
+      Object.keys(twin).forEach((k) => { if (rank[k] === undefined && rank[twin[k]] !== undefined) rank[k] = rank[twin[k]]; });
+      rows.sort((a, b) => {
         const ra = rank[a.key], rb = rank[b.key];
         if (ra === undefined && rb === undefined) return 0;
         if (ra === undefined) return 1;
         if (rb === undefined) return -1;
         return ra - rb;
       });
-      const commit = () => {
-        nhSettings.homeOrder = rows.map((r) => r.key);
+      try { localStorage.setItem(MEM, JSON.stringify(rows.map((r) => ({ key: r.key, label: r.label })))); } catch (e) {}
+      const commit = (order) => {
+        nhSettings.homeOrder = order;
         saveSettings();
+        nhHoSig = nhHoSnapshotSig();
         render();
         try { nhHomeOrderApply(); } catch (e) {}
       };
+      const move = (i, by) => {
+        const keys = rows.map((r) => r.key);
+        keys.splice(i + by, 0, keys.splice(i, 1)[0]);
+        commit(keys);
+        // the keyboard stays on the row it is moving
+        const b = list.children[i + by] && list.children[i + by].querySelectorAll('.nh-ho-btn')[by < 0 ? 0 : 1];
+        if (b && !b.disabled) b.focus({ preventScroll: true });
+      };
       list.innerHTML = '';
       rows.forEach((r, i) => {
+        const d = def[r.key];
         const item = document.createElement('div');
         item.className = 'nh-ho-item';
+        item.dataset.key = r.key;
+        const grip = document.createElement('span');
+        grip.className = 'nh-ho-grip';
+        grip.setAttribute('aria-hidden', 'true');
+        grip.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>';
+        grip.addEventListener('pointerdown', (e) => {
+          if (e.button) return;
+          e.preventDefault();
+          dragging = true;
+          item.classList.add('nh-drag');
+          const onMove = (ev) => {
+            const next = Array.prototype.find.call(list.querySelectorAll('.nh-ho-item:not(.nh-drag)'), (x) => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+            const before = next || list.querySelector('.nh-ho-reset');
+            // the others step around the dragged row: taking that one out of the page, even
+            // for an instant, would end a finger's drag
+            const all = Array.from(list.children), at = all.indexOf(item), to = all.indexOf(before);
+            if (to > at) all.slice(at + 1, to).forEach((x) => list.insertBefore(x, item));
+            else all.slice(to, at).reverse().forEach((x) => list.insertBefore(x, item.nextSibling));
+          };
+          const done = () => {
+            removeEventListener('pointermove', onMove, true);
+            removeEventListener('pointerup', done, true);
+            removeEventListener('pointercancel', done, true);
+            dragging = false;
+            item.classList.remove('nh-drag');
+            const keys = Array.prototype.map.call(list.querySelectorAll('.nh-ho-item'), (x) => x.dataset.key);
+            if (keys.join() !== rows.map((x) => x.key).join()) commit(keys);
+          };
+          addEventListener('pointermove', onMove, true);
+          addEventListener('pointerup', done, true);
+          addEventListener('pointercancel', done, true);
+        });
         const nm = document.createElement('span');
         nm.className = 'nh-ho-name';
-        nm.textContent = r.label || r.key;
-        const up = document.createElement('button');
-        up.type = 'button'; up.className = 'nh-ho-btn';
-        up.innerHTML = '<span class="material-symbols">arrow_upward</span>';
-        up.disabled = i === 0;
-        up.addEventListener('click', () => { rows.splice(i - 1, 0, rows.splice(i, 1)[0]); commit(); });
-        const dn = document.createElement('button');
-        dn.type = 'button'; dn.className = 'nh-ho-btn';
-        dn.innerHTML = '<span class="material-symbols">arrow_downward</span>';
-        dn.disabled = i === rows.length - 1;
-        dn.addEventListener('click', () => { rows.splice(i + 1, 0, rows.splice(i, 1)[0]); commit(); });
-        item.appendChild(nm); item.appendChild(up); item.appendChild(dn);
+        nm.textContent = r.label || (d && d.label) || r.key;
+        const arrow = (by, icon, say, off) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'nh-ho-btn';
+          b.innerHTML = '<span class="material-symbols" aria-hidden="true">' + icon + '</span>';
+          b.title = say;
+          b.setAttribute('aria-label', say + ': ' + nm.textContent);
+          b.disabled = off;
+          b.addEventListener('click', () => move(i, by));
+          return b;
+        };
+        const sw = document.createElement('span');
+        sw.className = 'nh-ho-sw';
+        if (d) {
+          const on = d.get();
+          item.classList.toggle('nh-ho-off', !on);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'border rounded-full flex items-center ' + (on ? 'bg-success border-success justify-end' : 'bg-primary border-black-100 justify-start');
+          b.style.cssText = 'width: 40px; transition: all 0.2s;';
+          b.innerHTML = '<span class="rounded-full border border-black-50 shadow-sm bg-white" style="width: 20px; height: 20px;"></span>';
+          b.setAttribute('role', 'switch');
+          b.setAttribute('aria-checked', String(on));
+          b.setAttribute('aria-label', nm.textContent);
+          b.addEventListener('click', () => {
+            d.set(!on);
+            saveSettings(); applySettings(); render();
+            const again = Array.prototype.find.call(list.children, (x) => x.dataset.key === r.key);
+            if (again) again.querySelector('.nh-ho-sw button').focus({ preventScroll: true });
+          });
+          sw.appendChild(b);
+        }
+        item.appendChild(grip); item.appendChild(nm);
+        item.appendChild(arrow(-1, 'arrow_upward', T.moveUp, i === 0));
+        item.appendChild(arrow(1, 'arrow_downward', T.moveDown, i === rows.length - 1));
+        item.appendChild(sw);
         list.appendChild(item);
       });
       const reset = document.createElement('button');
       reset.type = 'button'; reset.className = 'nh-ho-reset';
-      reset.textContent = T.hoReset || PANEL_T.en.hoReset;
-      reset.addEventListener('click', () => { nhSettings.homeOrder = []; saveSettings(); render(); });
+      reset.textContent = T.hoReset;
+      reset.addEventListener('click', () => { try { localStorage.removeItem(MEM); } catch (e) {} commit([]); });
       list.appendChild(reset);
     };
     render.wrap = wrap;
@@ -12895,7 +13529,7 @@
   function nhHoSnapshotSig() {
     let raw = '';
     try { raw = localStorage.getItem('nh-home-sections') || ''; } catch (e) {}
-    return raw + '|' + JSON.stringify(nhSettings.homeOrder || []);
+    return raw + '|' + JSON.stringify(nhSettings.homeOrder || []) + '|' + nhSettings.showCustomRecentSeries + nhSettings.customSeriesCards;
   }
   function nhHomeOrderSync() {
     // A rebuilt panel leaves the previous closure pointing at a detached node.
@@ -13649,9 +14283,10 @@
   // dependent, which is why another machine looked fine). Measure the actual
   // ink of the rendered glyph against the font's line box with canvas metrics
   // and counter-shift the element by exactly that difference.
-  function nhRtStarNudge(el) {
+  function nhRtStarNudge(el, tries) {
     try {
-      if (!el.isConnected) { requestAnimationFrame(function () { nhRtStarNudge(el); }); return; }
+      // stars replaced before they reached the page never connect: stop waiting after ~1s
+      if (!el.isConnected) { const n = (tries || 0) + 1; if (n < 60) requestAnimationFrame(function () { nhRtStarNudge(el, n); }); return; }
       const cs = getComputedStyle(el);
       const ctx2 = (nhRtStarNudge._c = nhRtStarNudge._c || document.createElement('canvas').getContext('2d'));
       ctx2.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' / ' + cs.lineHeight + ' ' + cs.fontFamily;
@@ -13757,12 +14392,145 @@
       .then(j => {
         nhRt.ratings = (j.items && j.items[body.itemId]) || {};
         nhRt.err = false;
+        if (nhRt.closing) { nhRt.closing = false; nhRt.editorOpen = false; nhRt.draft = null; }
         nhRtRender();
         // Let the card badges / library filter (enhancements.js) patch their
         // shared ratings map without a refetch.
         try { window.dispatchEvent(new CustomEvent('nh-rating-change', { detail: { itemId: body.itemId, ratings: nhRt.ratings } })); } catch (e) {}
       })
-      .catch(() => { if (statusEl) statusEl.textContent = nhRtT().err; });
+      .catch(() => { nhRt.closing = false; if (statusEl) statusEl.textContent = nhRtT().err; });
+  }
+
+  function nhRtEl(tag, cls, txt) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = txt;
+    return e;
+  }
+  // "4.0" next to "4.5": scores in one row keep one shape
+  function nhRtOneDec(v) { const t = nhRtStarText(v); return /^\d+$/.test(t) ? t + '.0' : t; }
+
+  // Stars you can point at: hovering shows the value, a click gives it.
+  function nhRtPick(stars, rest, show, pick) {
+    const valFrom = (e) => {
+      const rect = stars.getBoundingClientRect();
+      // Rating precision is a setting (full / half / quarter stars)
+      const st = (window.__nhStarStep && window.__nhStarStep()) || 0.5;
+      const v = Math.ceil(((e.clientX - rect.left) / rect.width) * (5 / st)) * st;
+      return Math.max(st, Math.min(5, v));
+    };
+    stars.addEventListener('mousemove', (e) => { const v = valFrom(e); nhRtFillSet(stars, stars._fill, v); show(v); });
+    stars.addEventListener('mouseleave', () => { nhRtFillSet(stars, stars._fill, rest); show(null); });
+    stars.addEventListener('click', (e) => pick(valFrom(e), e));
+  }
+
+  // Your own rating in the row. Not rated yet: click a star. Rated: a click opens the
+  // small window with the big stars, the review and Remove. A finger is too wide for the
+  // small stars, so a tap always opens that window.
+  function nhRtMine(T, mine) {
+    const g = nhRtEl('span', 'nh-rt-g nh-rt-me');
+    const P = (window.__nhPanelT && window.__nhPanelT()) || {};
+    const toggle = (on) => {
+      nhRt.editorOpen = on;
+      if (on) { if (nhRt.draft === null) nhRt.draft = (mine && mine.review) || ''; nhCmW.qOpen = false; nhCmW.pick = null; }
+      nhRtRender();
+      const pop = on && document.querySelector('#nh-ratings .nh-rt-mypop');
+      if (pop) pop.focus({ preventScroll: true });
+    };
+    const btn = nhRtEl('button', 'nh-rt-meb');
+    btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.setAttribute('aria-expanded', String(!!nhRt.editorOpen));
+    btn.title = mine ? (mine.review ? T.editReview : T.addReview) : T.rateHint;
+    btn.setAttribute('aria-label', T.yourLabel + ' ' + (mine ? nhRtStarText(mine.stars) : T.rateHint));
+    const lab = nhRtEl('span', 'nh-rt-melab', mine ? (P.rtRowYou || 'You') : (P.rfRate || 'Rate'));
+    const stars = nhRtStarsEl(mine ? mine.stars : 0);
+    const status = nhRtEl('span', 'nh-rt-status');
+    btn.append(lab, stars);
+    g.append(btn, status);
+    btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(!nhRt.editorOpen); });
+    if (!mine) {
+      const word = lab.textContent;
+      nhRtPick(stars, 0, (v) => {
+        if (v !== null && !lab.style.minWidth) lab.style.minWidth = lab.offsetWidth + 'px'; // the number takes the word's place, nothing moves
+        nhTxt(lab, v === null ? word : nhRtStarText(v));
+        lab.classList.toggle('nh-rt-on', v !== null);
+      }, (v, e) => {
+        if (matchMedia('(hover: none)').matches || !e.detail) return;
+        e.stopPropagation();
+        status.textContent = '…';
+        nhRtSave(v, '', null, status);
+      });
+    }
+    if (nhRt.editorOpen) g.appendChild(nhRtMyPop(T, mine, toggle));
+    return g;
+  }
+
+  function nhRtMyPop(T, mine, toggle) {
+    const pop = nhRtEl('div', 'nh-rt-cm-pop nh-rt-mypop');
+    pop.tabIndex = -1;
+    pop.setAttribute('role', 'dialog');
+    const name = T.yourLabel.replace(/\s*[:：]\s*$/, '');
+    pop.setAttribute('aria-label', name);
+    pop.addEventListener('click', (e) => e.stopPropagation());
+    pop.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') toggle(false); }); // ABS's player shortcuts
+    const status = nhRtEl('span', 'nh-rt-status');
+    const row = nhRtEl('div', 'nh-rt-big');
+    const stars = nhRtStarsEl(mine ? mine.stars : 0, true);
+    const rest = mine ? nhRtStarText(mine.stars) : '';
+    const score = nhRtEl('b', 'nh-rt-score', rest);
+    nhRtPick(stars, mine ? mine.stars : 0, (v) => { nhTxt(score, v === null ? rest : nhRtStarText(v)); score.classList.toggle('nh-rt-score-preview', v !== null); }, (v) => {
+      status.textContent = '…';
+      nhRtSave(v, (mine && mine.review) || '', null, status);
+    });
+    row.append(stars, score);
+    pop.append(nhRtEl('div', 'nh-rt-cm-pt', name), row);
+    if (!mine) { pop.appendChild(status); return pop; }
+    const ta = nhRtEl('textarea');
+    ta.id = 'nh-rt-review';
+    ta.maxLength = 1500;
+    ta.placeholder = T.ph;
+    ta.setAttribute('aria-label', mine.review ? T.editReview : T.addReview);
+    ta.value = nhRt.draft || '';
+    ta.addEventListener('input', () => { nhRt.draft = ta.value; });
+    const act = nhRtEl('div', 'nh-rt-actions');
+    const save = nhRtEl('button', 'nh-rt-btn', T.save);
+    save.type = 'button';
+    save.addEventListener('click', () => { nhRt.closing = true; status.textContent = '…'; nhRtSave(mine.stars, ta.value.trim(), null, status); });
+    const del = nhRtEl('button', 'nh-rt-link', T.clear);
+    del.type = 'button';
+    del.addEventListener('click', () => { nhRt.closing = true; status.textContent = '…'; nhRtSave(0, '', null, status); });
+    act.append(save, status, del);
+    pop.append(ta, act);
+    return pop;
+  }
+
+  // Lines between two groups only where both stand in the same row, and an open window
+  // stays on the screen. Runs after a repaint and when the width changes.
+  function nhRtFit(section) {
+    if (!section.isConnected) return;
+    const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const bar = section.querySelector('.nh-rt-bar');
+    if (!bar) return;
+    bar.querySelectorAll('.nh-rt-sep').forEach((s) => {
+      let n = s.nextElementSibling;
+      if (n && n.classList.contains('nh-rt-br')) n = n.nextElementSibling;
+      s.classList.toggle('nh-rt-off', !n || Math.abs(mid(n) - mid(s.previousElementSibling)) > 14);
+    });
+    const end = bar.lastElementChild, before = end.previousElementSibling;
+    end.classList.toggle('nh-rt-low', !!before && end.offsetHeight > 0 && Math.abs(mid(end) - mid(before)) > 14);
+    const pop = bar.querySelector('.nh-rt-cm-pop');
+    if (pop) {
+      pop.style.translate = '';
+      const r = pop.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 12);
+      const dx = over > 0 ? -over : r.left < 12 ? 12 - r.left : 0;
+      if (dx) pop.style.translate = Math.round(dx) + 'px 0';
+    }
+    if (!section._ro) {
+      let w = section.offsetWidth;
+      section._ro = new ResizeObserver(() => { if (section.offsetWidth !== w) { w = section.offsetWidth; nhRtFit(section); } });
+      section._ro.observe(section);
+    }
   }
 
   function nhRtRender() {
@@ -13772,6 +14540,9 @@
     if (!section) return;
     const T = nhRtT();
     const lang = nhRtLang();
+    // the small buttons at the end (note, bookmarks) are mine.js's: their box outlives a repaint
+    const end = section.querySelector('.nh-rt-end') || nhRtEl('span', 'nh-rt-end');
+    const typing = document.activeElement && document.activeElement.id === 'nh-rt-review' ? document.activeElement.selectionStart : -1;
     section.textContent = '';
 
     const ratings = nhRt.ratings || {};
@@ -13780,128 +14551,36 @@
       .sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const me = nhRtMe();
     const mine = me ? ratings[me.id] : null;
-
-    // --- Main row (Goodreads-style): big stars filled to the AVERAGE; hovering
-    // previews your own rating and clicking saves it. Big numeric score beside,
-    // then "N ratings · M reviews" which opens the reviews popup. ---
-    const main = document.createElement('div');
-    main.className = 'nh-rt-main';
-    const status = document.createElement('span');
-    status.className = 'nh-rt-status';
-
     const avg = entries.length ? entries.reduce((s, e) => s + e.stars, 0) / entries.length : 0;
     const nRev = entries.filter(e => e.review).length;
+    const countText = entries.length + ' ' + nhRtWord(entries.length, T.ratingWords) + (nRev ? ' · ' + nRev + ' ' + nhRtWord(nRev, T.reviewWords) : '');
 
-    const picker = nhRtStarsEl(avg, true);
-    const setFill = v => nhRtFillSet(picker, picker._fill, v);
-    // Always present, even before anyone has rated: it is the readout the hover
-    // preview writes into, and with quarter stars the number is the only way to
-    // tell 4.25 from 4.5 while dragging along the row.
-    const score = document.createElement('span');
-    score.className = 'nh-rt-score';
-    score.textContent = entries.length ? nhRtStarText(avg) : '';
-    const restoreScore = () => {
-      score.textContent = entries.length ? nhRtStarText(avg) : '';
-      score.classList.remove('nh-rt-score-preview');
+    // --- ONE row: this server | Goodreads | you ... note, bookmarks. Everything else
+    // (reviews, changing or removing your rating, fixing a Goodreads match) is one click away.
+    const bar = nhRtEl('div', 'nh-rt-bar');
+    const add = (el, cls) => {
+      if (!el) return;
+      if (bar.firstChild) { bar.appendChild(nhRtEl('span', 'nh-rt-sep' + (cls || ''))); if (cls) bar.appendChild(nhRtEl('span', 'nh-rt-br')); }
+      bar.appendChild(el);
     };
-    if (me) {
-      picker.title = T.rateHint;
-      const valFrom = e => {
-        const rect = picker.getBoundingClientRect();
-        const cx = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
-        // Rating precision is a setting (full / half / quarter stars); the step
-        // comes from enhancements.js, which is injected before this file.
-        const st = (window.__nhStarStep && window.__nhStarStep()) || 0.5;
-        const v = Math.ceil(((cx - rect.left) / rect.width) * (5 / st)) * st;
-        return Math.max(st, Math.min(5, v));
-      };
-      const preview = v => {
-        setFill(v);
-        score.textContent = nhRtStarText(v);
-        score.classList.add('nh-rt-score-preview');
-      };
-      picker.addEventListener('mousemove', e => preview(valFrom(e)));
-      picker.addEventListener('mouseleave', () => { setFill(avg); restoreScore(); });
-      picker.addEventListener('click', e => {
-        status.textContent = '…';
-        nhRtSave(valFrom(e), nhRt.editorOpen ? (nhRt.draft || '') : ((mine && mine.review) || ''), null, status);
-      });
-    }
-    main.appendChild(picker);
-    main.appendChild(score);
-
     if (entries.length) {
-      const counts = document.createElement('button');
-      counts.type = 'button';
-      counts.className = 'nh-rt-link';
-      counts.textContent = entries.length + ' ' + nhRtWord(entries.length, T.ratingWords) + (nRev ? ' · ' + nRev + ' ' + nhRtWord(nRev, T.reviewWords) : '');
-      counts.addEventListener('click', () => { nhRt.modalOpen = true; nhRtRender(); });
-      main.appendChild(counts);
+      const b = nhRtEl('button', 'nh-rt-g nh-rt-sum');
+      b.type = 'button';
+      b.title = countText;
+      const st = nhRtEl('span', 'nh-rt-one', '★');
+      requestAnimationFrame(() => nhRtStarNudge(st));
+      b.append(st, nhRtEl('b', 'nh-rt-score', nhRtOneDec(avg)), nhRtEl('span', 'nh-rt-count', entries.length + ' ' + nhRtWord(entries.length, T.ratingWords)));
+      b.addEventListener('click', () => { nhRt.modalOpen = true; nhRtRender(); });
+      add(b);
     }
-    if (!mine) main.appendChild(status);
-    section.appendChild(main);
-
-    // --- Community score line (#27) ---
-    try { nhRtCmLine(section, T, me); } catch (e) {}
-
-    // --- "Your rating:" line ---
-    if (me && mine) {
-      const yr = document.createElement('div');
-      yr.className = 'nh-rt-your';
-      const lab = document.createElement('span');
-      lab.className = 'nh-rt-your-label';
-      lab.textContent = T.yourLabel;
-      yr.appendChild(lab);
-      yr.appendChild(nhRtStarsEl(mine.stars));
-      const num = document.createElement('span');
-      num.className = 'nh-rt-avg';
-      num.textContent = nhRtStarText(mine.stars);
-      yr.appendChild(num);
-      const revBtn = document.createElement('button');
-      revBtn.type = 'button';
-      revBtn.className = 'nh-rt-link';
-      revBtn.textContent = mine.review ? T.editReview : T.addReview;
-      revBtn.addEventListener('click', () => {
-        nhRt.editorOpen = !nhRt.editorOpen;
-        if (nhRt.editorOpen && nhRt.draft === null) nhRt.draft = mine.review || '';
-        nhRtRender();
-      });
-      yr.appendChild(revBtn);
-      const clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'nh-rt-link';
-      clearBtn.textContent = T.clear;
-      clearBtn.addEventListener('click', () => { nhRt.editorOpen = false; nhRt.draft = null; nhRtSave(0, '', null, status); });
-      yr.appendChild(clearBtn);
-      yr.appendChild(status);
-      section.appendChild(yr);
-    }
-
-    // --- Collapsible review editor ---
-    if (me && nhRt.editorOpen) {
-      const ed = document.createElement('div');
-      ed.id = 'nh-rt-editor';
-      const ta = document.createElement('textarea');
-      ta.id = 'nh-rt-review';
-      ta.maxLength = 1500;
-      ta.placeholder = T.ph;
-      ta.value = nhRt.draft || '';
-      ta.addEventListener('input', () => { nhRt.draft = ta.value; });
-      ed.appendChild(ta);
-      const actions = document.createElement('div');
-      actions.className = 'nh-rt-actions';
-      const saveBtn = document.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'nh-rt-btn';
-      saveBtn.textContent = T.save;
-      saveBtn.addEventListener('click', () => {
-        nhRt.editorOpen = false;
-        nhRtSave((mine && mine.stars) || 5, ta.value, null, status);
-      });
-      actions.appendChild(saveBtn);
-      ed.appendChild(actions);
-      section.appendChild(ed);
-    }
+    // the series page uses this widget too, and has no Goodreads score
+    if (nhCmW.id === nhRt.itemId) try { add(nhCmW.chip(T, me)); } catch (e) {}
+    if (me && nhRt.ratings) add(nhRtMine(T, mine), ' nh-rt-sep-me');
+    bar.appendChild(end);
+    section.appendChild(bar);
+    nhRtFit(section);
+    const ta = typing >= 0 && section.querySelector('#nh-rt-review');
+    if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(typing, typing); }
 
     // --- Reviews popup (opened from the counts link; lives on <body> so it sits
     // above the appbar and player, which have their own stacking contexts) ---
@@ -14140,6 +14819,37 @@
       host.appendChild(line);
       return true;
     };
+    // the same line, small, for the row on the book page: logo, score, how many. A click opens the box.
+    W.chip = (T, me) => {
+      if (window.__nhCmEnabled && !window.__nhCmEnabled()) return null;
+      const e = W.entry, has = !!(e && typeof e.r === 'number');
+      const admin = !!(me && me.admin) && !(window.__nhCmOff && window.__nhCmOff());
+      const st = has ? null : W.state;
+      if (!has && !admin && !st) return null;
+      if (st === 'gone' && !admin) return null;
+      const g = nhRtEl('span', 'nh-rt-g nh-rt-gr'), b = nhRtEl(has || admin ? 'button' : 'span', 'nh-rt-grb');
+      const logo = nhRtEl('span', 'nh-bs-logo');
+      logo.style.setProperty('--nh-bs-logo', 'url("/_nh/booksites/goodreads.png")');
+      b.appendChild(logo);
+      if (has) {
+        b.append(nhRtEl('b', 'nh-rt-score', nhRtOneDec(e.r)), nhRtEl('span', 'nh-rt-count', nhCmFmtN(e.n)));
+        b.title = 'Goodreads: ' + (e.title || '');
+        b.setAttribute('aria-label', 'Goodreads ' + nhRtStarText(e.r) + ', ' + nhCmFmtN(e.n) + ' ' + nhRtWord(e.n, T.ratingWords));
+      } else {
+        const long = st === 'looking' ? (P().cmLooking || 'Looking on Goodreads…') : st === 'miss' ? (P().cmNoMatchYet || 'No Goodreads match found') : st === 'gone' ? (P().cmNotGr || 'Not on Goodreads') : st ? (P().cmGrErr || 'Goodreads not reachable, will try again') : (P().cmFind || 'Find a community rating…');
+        b.appendChild(nhRtEl('span', 'nh-rt-cm-state nh-rt-cm-' + (st || 'none'), st === 'looking' ? '…' : st === 'miss' ? (P().cmNone || 'No match') : st ? long : '?'));
+        b.title = long;
+        b.setAttribute('aria-label', long);
+      }
+      g.appendChild(b);
+      if (has || admin) {
+        b.type = 'button';
+        b.setAttribute('aria-expanded', String(!!W.qOpen));
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); W.qOpen = !W.qOpen; if (!W.qOpen) W.pick = null; else nhRt.editorOpen = false; render(); });
+        if (W.qOpen) g.appendChild(W.pop(T, e, has, admin));
+      }
+      return g;
+    };
     W.pop = (T, e, has, admin) => {
       const pop = document.createElement('div');
       pop.className = 'nh-rt-cm-pop';
@@ -14148,7 +14858,7 @@
       if (W.pick) { pop.appendChild(W.picker(T)); return pop; }
       if (has) {
         const t = document.createElement('div'); t.className = 'nh-rt-cm-pt'; t.textContent = (e.title || '') + (e.by ? ' · ' + e.by : ''); pop.appendChild(t);
-        const n = document.createElement('div'); n.className = 'nh-rt-cm-pn'; n.textContent = nhRtStarText(e.r) + ' · ' + nhCmFmtN(e.n) + ' ' + nhRtWord(e.n, T.ratingWords); pop.appendChild(n);
+        const n = document.createElement('div'); n.className = 'nh-rt-cm-pn'; n.textContent = nhRtOneDec(e.r) + ' · ' + nhCmFmtN(e.n) + ' ' + nhRtWord(e.n, T.ratingWords); pop.appendChild(n);
         const a = document.createElement('a'); a.className = 'nh-rt-cm-src'; a.href = e.url || '#'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = (P().cmOpen || 'Open on Goodreads') + ' ↗'; pop.appendChild(a);
       } else {
         const t = document.createElement('div'); t.className = 'nh-rt-cm-pn';
@@ -14275,9 +14985,17 @@
     return W;
   }
   // The book page's widget, painted by nhRtRender.
-  const nhCmW = nhCmWidget(() => nhRtRender());
+  // News from Goodreads swaps only its own part of the row: redrawing all of it could
+  // swallow a click on the stars that falls into the same moment.
+  const nhCmW = nhCmWidget(() => {
+    const s = document.getElementById('nh-ratings');
+    const old = s && s.querySelector('.nh-rt-gr');
+    const now = old && nhCmW.id === nhRt.itemId && !!s.querySelector('.nh-rt-mypop') === !!nhRt.editorOpen ? nhCmW.chip(nhRtT(), nhRtMe()) : null;
+    if (!now) { nhRtRender(); return; }
+    old.replaceWith(now);
+    nhRtFit(s);
+  });
   function nhRtCmFetch(itemId) { nhCmW.setItem(itemId); }
-  function nhRtCmLine(section, T, me) { nhCmW.line(section, T, me); }
   // The Edit details window's widget: enhancements.js finds the open window
   // and hands over a host element plus the item it currently shows.
   const nhCmEm = { w: null, host: null, panel: null };
@@ -14289,9 +15007,11 @@
     nhCmEm.w.setItem(itemId);
     if (changed || !host.childElementCount) nhCmEm.paint();
   };
-  // Click anywhere else, or Escape, closes an open popover.
-  document.addEventListener('click', () => { nhCmW.close(); if (nhCmEm.w) nhCmEm.w.close(); });
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { nhCmW.close(); if (nhCmEm.w) nhCmEm.w.close(); } });
+  window.addEventListener('nh3-rate-fit', () => { const s = document.getElementById('nh-ratings'); if (s) nhRtFit(s); });
+  // Click anywhere else, or Escape, closes an open popover (a review being written is kept until the next book).
+  const nhRtMyClose = () => { if (nhRt.editorOpen) { nhRt.editorOpen = false; nhRtRender(); } };
+  document.addEventListener('click', () => { nhRtMyClose(); nhCmW.close(); if (nhCmEm.w) nhCmEm.w.close(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { nhRtMyClose(); nhCmW.close(); if (nhCmEm.w) nhCmEm.w.close(); } });
 
   // Series-page mount API: enhancements.js calls this every tick from the series
   // header with key "series:<seriesId>". It reuses the SAME widget state, renderer
@@ -14476,12 +15196,54 @@
     g.type = 'button';
     g.id = 'nh-gear-btn';
     g.className = 'btn btn-borderless w-10 text-xl';
-    g.title = panelT().gearLabel;
     g.setAttribute('aria-label', panelT().gearLabel);
     g.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;"><rect x="2" y="3" width="10" height="14" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><rect x="7" y="7" width="10" height="14" rx="2" stroke="currentColor" stroke-width="1.8" fill="rgba(255,255,255,0.15)"/><circle cx="12" cy="14" r="2" fill="currentColor"/></svg>';
     g.addEventListener('click', (e) => { e.preventDefault(); openSettingsModal(); });
+    nh3Tip(g);
     bar.insertBefore(g, bar.firstChild);
   }
+  // The name of a top bar button on hover, drawn like ABS's own label on Settings (their
+  // Tooltip.tsx: same classes, 8px under the button, there at once, gone on a click).
+  // One label for all of them; it reads the button's aria-label.
+  let nh3TipFor = null;
+  function nh3TipHide() {
+    nh3TipFor = null;
+    const t = document.getElementById('nh3-tip');
+    if (t) { t.classList.remove('opacity-100'); t.classList.add('opacity-0'); }
+  }
+  function nh3TipShow(b) {
+    const say = b.getAttribute('aria-label');
+    if (!say) return;
+    let t = document.getElementById('nh3-tip');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'nh3-tip';
+      t.setAttribute('role', 'tooltip');
+      t.setAttribute('aria-hidden', 'true');
+      t.className = 'inline-block whitespace-normal wrap-break-word text-center rounded-sm bg-primary text-foreground text-xs px-2 py-1 shadow-lg z-1000 transition-opacity duration-300 opacity-0 pointer-events-none';
+      t.innerHTML = '<span></span><div class="bg-primary absolute h-2 w-2 rotate-45" style="top:-4px"></div>';
+      document.body.appendChild(t);
+    }
+    nh3TipFor = b;
+    t.firstChild.textContent = say;
+    const r = b.getBoundingClientRect(), w = t.offsetWidth, mid = r.left + r.width / 2;
+    const x = Math.round(Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, mid - w / 2)));
+    t.style.transform = 'translate(' + x + 'px,' + Math.round(r.bottom + 8) + 'px)';
+    t.lastChild.style.left = (mid - x - 4) + 'px';
+    t.classList.remove('opacity-0'); t.classList.add('opacity-100');
+  }
+  function nh3Tip(b) {
+    if (!b || b.__nhTip) return;
+    b.__nhTip = 1;
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') nh3TipShow(b); });
+    b.addEventListener('pointerleave', nh3TipHide);
+    b.addEventListener('pointerdown', nh3TipHide);
+    b.addEventListener('focus', () => { if (b.matches(':focus-visible')) nh3TipShow(b); });
+    b.addEventListener('blur', nh3TipHide);
+    b.addEventListener('click', nh3TipHide);
+  }
+  NH3.tip = nh3Tip;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nh3TipFor) nh3TipHide(); });
   // Your Stats, one click away in the top bar (ABS 3 only has it in the account menu).
   // On phones the bar is full, so it stays in that menu.
   function nh3StatsButton() {
@@ -14499,7 +15261,8 @@
       bar.insertBefore(a, m ? m.nextSibling : bar.firstChild);
     }
     const say = window.$nuxt.$strings.HeaderYourStats || 'Your Stats';
-    if (a.title !== say) { a.title = say; a.setAttribute('aria-label', say); }
+    if (a.getAttribute('aria-label') !== say) a.setAttribute('aria-label', say);
+    nh3Tip(a);
     a.classList.toggle('nh-on', NH3.route().name === 'account-stats');
   }
 
@@ -14514,6 +15277,26 @@
     history.replaceState(history.state, '', location.pathname + location.search);
   }
   window.addEventListener('popstate', () => { nh3PanelLeft = false; });
+  function nh3PanelOpen(e) {
+    e.preventDefault();
+    nh3PanelLeft = false;
+    // nh3P = opened from the menu, so there is a page to go back to
+    if (location.hash !== NH3_PANEL_HASH) history.pushState(Object.assign({}, history.state, { nh3P: 1 }), '', location.pathname + NH3_PANEL_HASH);
+    NH3.schedule();
+  }
+  // Phones: ABS shows Settings as a page of big rows (its side menu is there too, but hidden)
+  function nh3SettingsRow() {
+    if (document.getElementById('nh3-set-row')) return;
+    const first = document.querySelector('.page-bg-gradient nav > a[href*="/settings/"]');
+    if (!first) return;
+    const a = document.createElement('a');
+    a.id = 'nh3-set-row';
+    a.href = location.pathname + NH3_PANEL_HASH;
+    a.className = first.className;
+    a.innerHTML = '<div class="flex items-center justify-between"><span>NanoHive Theme</span><span class="material-symbols text-xl" aria-hidden="true">arrow_forward</span></div>';
+    a.addEventListener('click', nh3PanelOpen);
+    first.parentNode.insertBefore(a, first);
+  }
   function nh3SettingsNav() {
     const r = NH3.route();
     if (nh3PanelLeft && r.name === 'settings' && location.hash === NH3_PANEL_HASH) nh3DropPanelHash();
@@ -14521,7 +15304,8 @@
     const want = r.name === 'settings' && location.hash === NH3_PANEL_HASH;
     nh3Cls(document.documentElement, 'toggle', 'nh3-on-panel', want);
     if (r.name !== 'settings') { if (page) page.remove(); return; }
-    const navLink = document.querySelector('nav a[href*="/settings/"]');
+    nh3SettingsRow();
+    const navLink = document.querySelector('nav a[href*="/settings/"]:not(#nh3-set-row)');
     const nav = navLink && navLink.closest('nav');
     if (nav && !nav.querySelector('#nh3-set-nav')) {
       const a = document.createElement('a');
@@ -14529,12 +15313,7 @@
       a.href = location.pathname + NH3_PANEL_HASH;
       a.className = navLink.className.replace(/\bbg-nav-item-selected\b/, '');
       a.textContent = 'NanoHive Theme'; // a name, the same in every language (and in the ABS 2 theme)
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        nh3PanelLeft = false;
-        if (location.hash !== NH3_PANEL_HASH) history.pushState(history.state, '', location.pathname + NH3_PANEL_HASH);
-        NH3.schedule();
-      });
+      a.addEventListener('click', nh3PanelOpen);
       nav.insertBefore(a, nav.firstChild);
     }
     const mine = document.getElementById('nh3-set-nav');
@@ -14556,7 +15335,7 @@
   // A click on one of ABS's own settings links leaves our page.
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('nav a[href*="/settings"]');
-    if (!a || a.id === 'nh3-set-nav' || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!a || a.id === 'nh3-set-nav' || a.id === 'nh3-set-row' || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
     nh3PanelLeft = true;
     if (location.hash === NH3_PANEL_HASH) {
       nh3DropPanelHash();
@@ -14566,6 +15345,16 @@
     }
   }, true);
   window.addEventListener('hashchange', () => NH3.schedule());
+  // Phones: the arrow at the top goes back to the list of settings, not out of them.
+  document.addEventListener('click', (e) => {
+    if (location.hash !== NH3_PANEL_HASH || !/\/settings\/?$/.test(location.pathname) || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const a = e.target.closest && e.target.closest('header a');
+    if (!a || !/arrow_back/.test(a.textContent)) return;
+    e.preventDefault(); e.stopPropagation();
+    if (history.state && history.state.nh3P) { history.back(); return; }
+    nh3DropPanelHash();
+    NH3.schedule();
+  }, true);
 
   (function settingsCss() {
     const st = document.createElement('style');
@@ -14576,11 +15365,26 @@
       // the page you are on, clearly marked in every palette
       'nav a:is(#nh3-set-nav.nh3-set-on, .bg-nav-item-selected[href*="/settings"]){background:rgba(var(--nh-amber-rgb),0.2) !important;box-shadow:inset 3px 0 0 var(--nh-amber);color:var(--tc-foreground) !important;font-weight:600;}',
       '#nh3-panel-page{padding:24px 8px 40px;}',
-      '#nh-gear-btn,#nh3-stats-btn{color:var(--tc-foreground);}',
-      '#nh3-stats-btn{display:inline-flex;align-items:center;justify-content:center;}#nh3-stats-btn:is(:hover,.nh-on){color:var(--nh-amber-text);}@media (max-width:767.98px){#nh3-stats-btn{display:none;}}',
-      '#nh-gear-btn:hover{color:var(--nh-amber);}',
+      '#nh3-stats-btn{display:inline-flex;align-items:center;justify-content:center;}@media (max-width:767.98px){#nh3-stats-btn{display:none;}}',
       // book page: ABS 2 tucked the stars up under a taller action row; here they get their own line
       '.page-bg-gradient #nh-ratings{margin:18px 0 8px;}',
+      // the ratings row: this server | Goodreads | you ... note and bookmarks
+      '.nh-rt-bar{display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px;min-height:36px;max-width:712px;font-family:var(--nh-sans,system-ui);font-size:.95rem;line-height:1.2;color:var(--nh-text-2);}',
+      '.nh-rt-bar button{font-family:inherit;}.nh-rt-g{position:relative;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}',
+      '.nh-rt-g :is(.nh-rt-grb,.nh-rt-meb){display:inline-flex;align-items:center;gap:8px;min-height:32px;color:inherit;}.nh-rt-bar button.nh-rt-sum{min-height:32px;color:inherit;}',
+      '.nh-rt-bar .nh-rt-score{display:inline;min-width:0;font:600 1.12rem/1 var(--nh-serif),serif;color:var(--nh-text-1);font-variant-numeric:tabular-nums;}.nh-rt-bar .nh-rt-sum .nh-rt-score{font-size:1.45rem;}',
+      '.nh-rt-one{color:var(--nh-amber);font-size:1.45rem;line-height:1;}.nh-rt-count{color:var(--nh-muted);font-size:.92rem;}.nh-rt-sum .nh-rt-count{text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(128,120,108,.55);}',
+      '.nh-rt-gr .nh-bs-logo{position:static;transform:none;margin:0;flex:none;width:15px;height:15px;opacity:.85;}.nh-rt-melab{color:var(--nh-muted);font-size:.92rem;font-variant-numeric:tabular-nums;}.nh-rt-melab.nh-rt-on{color:var(--nh-amber-text,var(--nh-amber));}',
+      '.nh-rt-me .nh-rt-meb .nh-rt-stars{font-size:1.18rem;letter-spacing:1.5px;}',
+      '@media (hover:hover){.nh-rt-bar :is(.nh-rt-sum,.nh-rt-grb[type],.nh-rt-meb):hover :is(.nh-rt-count,.nh-rt-melab:not(.nh-rt-on)){color:var(--nh-text-1);}}',
+      '.nh-rt-bar :is(.nh-rt-sum,.nh-rt-grb,.nh-rt-meb):focus-visible{outline:2px solid var(--nh-amber);outline-offset:4px;border-radius:6px;}',
+      '.nh-rt-sep{width:1px;height:18px;background:var(--nh-text-1);opacity:.2;}.nh-rt-sep.nh-rt-off{visibility:hidden;}.nh-rt-br{display:none;}',
+      '.nh-rt-end{display:flex;gap:8px;margin-inline-start:auto;}.nh-rt-end.nh-rt-low{margin-inline-start:0;}.nh-rt-end:empty{display:none;}',
+      '.nh-rt-g > .nh-rt-cm-pop{white-space:normal;top:calc(100% + 10px);font-family:var(--nh-sans,system-ui);}.nh-rt-gr > .nh-rt-cm-pop{width:max-content;max-width:min(620px,92vw);}',
+      '.nh-rt-mypop{width:380px;padding:16px 18px 14px;gap:10px;outline:none;}.nh-rt-mypop > :is(textarea,.nh-rt-actions){width:100%;}.nh-rt-mypop .nh-rt-actions{margin-top:0;}.nh-rt-mypop .nh-rt-actions .nh-rt-link{margin-inline-start:auto;}',
+      '.nh-rt-big{display:flex;align-items:center;gap:14px;}.nh-rt-mypop #nh-rt-picker{font-size:2.1rem;letter-spacing:3px;}.nh-rt-mypop .nh-rt-big .nh-rt-score{font-size:1.45rem;}.nh-rt-mypop #nh-rt-review{min-height:84px;}',
+      '@media (max-width:767.98px){.page-bg-gradient .nh-rt-bar{justify-content:center;gap:5px 16px;max-width:none;}.nh-rt-br{display:block;flex:0 0 100%;height:0;}.nh-rt-sep-me{display:none;}.nh-rt-end,.nh-rt-end.nh-rt-low{margin:0;}',
+      '.nh-rt-bar .nh-rt-g{position:static;}.nh-rt-g > .nh-rt-cm-pop,.nh-rt-gr > .nh-rt-cm-pop{left:0;right:0;width:auto;min-width:0;max-width:none;}}',
       // book-site links: the same 36px square as ABS 3's Edit / Mark as finished buttons
       '.page-bg-gradient a.nh-bs-btn{width:2.25rem !important;height:2.25rem !important;min-width:2.25rem !important;border-radius:var(--radius-md,8px);border-color:var(--tc-border,rgba(255,255,255,0.15));}',
       '.page-bg-gradient a.nh-bs-btn .nh-bs-logo{width:18px;height:18px;}',
@@ -14592,13 +15396,13 @@
       // Your Stats: our block is a column under ABS's own stats (the ABS 2 grid sized #nh-ys as a flex row item)
       '.page-bg-gradient #nh-stats-grid{flex-direction:column !important;align-items:stretch !important;margin-top:8px;}',
       '.page-bg-gradient #nh-stats-grid > *{flex:none !important;}',
-      'header.box-shadow-appbar button[aria-label="Account Menu"]{position:relative;overflow:visible;}',
+      'header.box-shadow-appbar > div.ms-auto > div:last-child > button{position:relative;overflow:visible;}',
       // series page: our header column beside ABS's grid (no floating toolbar to clear on ABS 3)
       '.page-bg-gradient #nh-series-header{padding:28px 16px 32px 34px !important;}',
       '.page-bg-gradient .nh-series-cols > :not(#nh-series-header){flex:1 1 auto;min-width:0;}',
       '@media (max-width:1023.98px){.page-bg-gradient #nh-series-header{padding:20px 18px 6px !important;}.page-bg-gradient .nh-series-cols > :not(#nh-series-header){height:auto !important;}.page-bg-gradient .nh-series-cols > :not(#nh-series-header) > .overflow-y-auto{height:auto !important;overflow:visible !important;}}',
       // series cards: v2's deck and badges come from pages.js + styles.js
-      'header.box-shadow-appbar button[aria-label="Account Menu"] .nh-acc-av{margin:0;width:24px;height:24px;font-size:12px;}',
+      'header.box-shadow-appbar > div.ms-auto > div:last-child > button .nh-acc-av{margin:0;width:24px;height:24px;font-size:12px;}',
       '.nh3-sh-tool{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;border-radius:6px;background:var(--nh-ctl-bg,rgba(255,255,255,0.06));color:var(--nh-muted,#b8ad9c);border:0;cursor:pointer;vertical-align:middle;}',
       '.nh3-sh-tool:hover{color:var(--nh-amber,#e0c27a);background:var(--nh-ctl-hi,rgba(255,255,255,0.1));}',
       '.nh3-sh-tool .material-symbols{font-size:16px;letter-spacing:0;text-transform:none;}',
@@ -14609,8 +15413,8 @@
       '#nh3-lf-grid{padding:2rem clamp(12px,3vw,40px) 6rem;}',
       '#nh3-lf-grid .nh3-lf-cards{display:grid;grid-template-columns:repeat(auto-fill,var(--nh3-lf-cw,152px));justify-content:center;gap:1.75rem 1.5rem;}',
       '.nh3-lf-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12%;text-align:center;background:linear-gradient(160deg,var(--nh-raised),var(--nh-canvas));font-family:var(--nh-serif);font-size:1.05em;line-height:1.25;color:var(--nh-text-2);}',
-      '.nh3-lf-card{display:block;position:relative;min-width:0;color:inherit;text-decoration:none;}',
-      '.nh3-lf-cover{position:relative;aspect-ratio:1/1;border-radius:4px;overflow:hidden;background:var(--nh-raised);}',
+      '.nh3-lf-card{display:block;position:relative;font-size:var(--nh3-lf-fs,1rem);min-width:0;color:inherit;text-decoration:none;}',
+      '.nh3-lf-cover{position:relative;aspect-ratio:1/1;border-radius:14px;box-shadow:0 10px 26px rgba(0,0,0,0.40);overflow:hidden;background:var(--nh-raised);}',
       'html.nh-covers-std .nh3-lf-cover{aspect-ratio:1/1.6;}',
       '.nh3-lf-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}',
       '.nh3-lf-prog{position:absolute;left:0;bottom:0;height:4px;background:var(--nh-amber);z-index:2;}',
@@ -14619,8 +15423,8 @@
       '.nh3-lf-card:hover .nh3-lf-play,.nh3-lf-play:focus-visible{opacity:1;}',
       '.nh3-lf-play:hover{transform:scale(1.08);background:var(--nh-amber);color:var(--nh-amber-ink);}',
       '.nh3-lf-cap{position:relative;}',
-      '.nh3-lf-t{margin:0;font-size:0.95em;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tc-foreground);}',
-      '.nh3-lf-a{margin:2px 0 0;font-size:0.85em;color:var(--tc-foreground-muted);}',
+      '.nh3-lf-t{margin:0;font-size:0.9em;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--nh-serif);font-weight:500;color:var(--nh-text-2);}',
+      '.nh3-lf-a{margin:2px 0 0;font-size:0.8em;color:var(--nh-muted-2);}',
       '.nh3-lf-sentinel{height:1px;}',
       // where the filter pill lives (ABS's dropdown wrappers are hidden by .nh-ff-nat)
       '.box-shadow-toolbar #nh-ff-btn{height:2.25rem;}',
@@ -14745,12 +15549,10 @@
     } else {
       const right = row.querySelector(':scope > div.flex-1');
       const desc = right && (right.querySelector(':scope > div.mt-6:has(> .default-style)') || right.querySelector(':scope > div.mt-6.flex.flex-col.gap-4'));
-      // hobesman fork: the dates block and the report link hang right after this box
-      // (nhReportLink), so look past them. Asking for the description as the very
-      // next element made the two move each other on every pass, nonstop.
+      // the dates and the report link hang between it and the description: that still counts as in place
       let next = box.nextElementSibling;
       while (next && (next.id === 'nh-bd-dates' || next.id === 'nh-rp-link')) next = next.nextElementSibling;
-      if (desc && next !== desc) desc.before(box);
+      if (desc && (!box.isConnected || next !== desc)) desc.before(box);
     }
   }
   // v2 section 2: an 800px cover over ABS's 400px one. ABS's stays underneath, so
@@ -14931,11 +15733,12 @@
   // Cost: one batch lookup, then one request per series (12 at most, 3 at a time), and the answer
   // is kept until your progress changes.
   const nh3Un = { key: '', busy: false, list: null, failAt: 0 };
+  const nh3Dnf = (id) => !!(NH3.mine && NH3.mine.dnf(id));
   function nh3UnSig(libId) {
     const mp = (NH3.user && NH3.user.mediaProgress) || [];
     const rows = mp.filter((x) => x && x.libraryItemId && !x.episodeId && (x.isFinished || (x.progress || 0) > 0 || (x.ebookProgress || 0) > 0))
       .sort((a, b) => (b.lastUpdate || 0) - (a.lastUpdate || 0)).slice(0, 60);
-    return { rows: rows, key: libId + '|' + rows.map((x) => x.libraryItemId + (x.isFinished ? 'f' : 'p')).sort().join(',') };
+    return { rows: rows, key: libId + '|' + rows.map((x) => x.libraryItemId + (x.isFinished ? 'f' : nh3Dnf(x.libraryItemId) ? 'd' : 'p')).sort().join(',') };
   }
   const nh3SeqNum = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isNaN(n) ? null : n; };
   async function nh3UnLoad(libId, rows) {
@@ -14966,11 +15769,11 @@
           return { b, seq, n: nh3SeqNum(seq) };
         }).filter((q) => q.n !== null).sort((a, b) => a.n - b.n);
         let far = -1;
-        books.forEach((q, i) => { const p = state[q.b.id]; if (p && (p.isFinished || (p.progress || 0) > 0 || (p.ebookProgress || 0) > 0)) far = i; });
+        books.forEach((q, i) => { const p = state[q.b.id]; if (p && (p.isFinished || (p.progress || 0) > 0 || (p.ebookProgress || 0) > 0) && !nh3Dnf(q.b.id)) far = i; });
         if (far < 0) continue;
         // a second edition of the same number is not the next book
         const next = books.slice(far + 1).find((q) => q.n > books[far].n && !(state[q.b.id] && state[q.b.id].isFinished));
-        if (!next) continue;
+        if (!next || nh3Dnf(next.b.id)) continue;
         out.push({ i: job.i, id: next.b.id, title: (next.b.media.metadata || {}).title || '', series: se.name, seq: String(next.seq), dur: next.b.media.duration || 0, cover: !!next.b.media.coverPath });
       }
     };
@@ -14982,6 +15785,18 @@
   function nh3Dur(sec) {
     const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60);
     return h ? nh3UnitFmt(h, 'hour') + (m % 60 && h < 20 ? ' ' + nh3UnitFmt(m % 60, 'minute') : '') : nh3UnitFmt(m, 'minute');
+  }
+  // The row it belongs under: ABS's Continue Series, else the carousel, else the row the carousel is
+  // about to take (it can be built after this one, and Up next then stood above the welcome line).
+  function nh3UnAfter(host) {
+    const rows = nhShelfRows(), is = (id) => rows.find((r) => nhShelfId(r) === id);
+    let at = is('continue-series') || document.getElementById('nh-hero-container') || is('continue-listening');
+    while (at && at.parentElement !== host) at = at.parentElement;
+    return at || null;
+  }
+  function nh3UnPlace(row) {
+    const at = row.parentElement && nh3UnAfter(row.parentElement);
+    if (at && at !== row && (row.compareDocumentPosition(at) & 4)) at.after(row);
   }
   function nh3UpNext() {
     const old = document.getElementById('nh-up-next-row');
@@ -15009,7 +15824,7 @@
     if (!list.length) { if (old) old.remove(); return; }
     const T = panelT();
     const mark = nh3Un.key + '|' + NH3.lang();
-    if (old && old.dataset.sig === mark && old.isConnected) return;
+    if (old && old.dataset.sig === mark && old.isConnected) { nh3UnPlace(old); return; }
     const row = old || document.createElement('div');
     row.id = 'nh-up-next-row';
     row.dataset.sig = mark;
@@ -15034,12 +15849,9 @@
     if (!row.parentNode) {
       const host = nhHomeRowHost();
       if (!host) return;
-      const cs = nhShelfRows().find((r) => nhShelfId(r) === 'continue-series');
-      const hero = document.getElementById('nh-hero-container');
-      let at = cs || (hero && hero.parentElement !== host ? hero.parentElement : hero);
-      while (at && at.parentElement !== host) at = at.parentElement;
+      const at = nh3UnAfter(host);
       if (at) at.after(row); else host.insertBefore(row, host.firstChild);
-    }
+    } else nh3UnPlace(row);
     const sib = nhShelfRows().find((r) => getComputedStyle(r).display !== 'none') || nhShelfRows()[0];
     const pad = nhShelfIndent(sib);
     if (pad) { row.style.paddingLeft = pad.left; row.style.paddingRight = pad.right; }
@@ -15151,7 +15963,8 @@
       const f = nh3FinOf(id);
       if (f === null) return s;
       s.innerHTML = NH3.icon('check_circle') + '<b></b>';
-      s.title = s.querySelector('b').textContent = panelT().fnYear.replace('{0}', new Date().getFullYear()) + ': ' + f;
+      s.classList.add('nh-sb-fin'); const w = panelT().fnYear.replace('{0}', new Date().getFullYear()) + ':'; s.title = w + ' ' + f;
+      s.querySelector('b').innerHTML = '<span></span><span></span>'; s.querySelector('b span').textContent = w; s.querySelector('b').lastChild.textContent = f; // the words may shorten, the number never does
       return s;
     }
     s.innerHTML = (x.n >= x.g ? NH3.icon('military_tech') : nh3Ring(x.n, x.g, 18)) + '<b></b>';
@@ -15277,6 +16090,7 @@
       // ABS greys out the arrow that cannot move; no disc behind it
       '.mt-6e.bleed-mx > div:first-child button:disabled{background:transparent !important;}',
       '.nh-sb-goal{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:20px;font:600 .8rem/1 var(--nh-sans,system-ui);color:var(--nh-text-2);white-space:nowrap;}',
+      '.nh-sb-podium{grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,1fr);}.nh-sb-card,.nh-sb-pod{container:nhsbc/inline-size;}.nh-sb-fin b{display:flex;gap:.3em;min-width:0;}.nh-sb-fin b span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0;}.nh-sb-fin b span:last-child{flex:none;}@container nhsbc (max-width:190px){.nh-sb-fin b span:first-child{display:none;}}',
       '.nh-sb-goal{max-width:100%;min-width:0;}.nh-sb-goal b{font-weight:600;overflow:hidden;text-overflow:ellipsis;line-height:1.3;}.nh-ug-fin > span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}',
       '.nh-sb-goal-done b,.nh-sb-goal-done .material-symbols,#nh-goal.nh-goal-done > .material-symbols{color:var(--nh-amber-text,var(--nh-amber));}',
       '.nh-sb-goal .material-symbols{font-size:18px;line-height:1;}',
@@ -15466,7 +16280,10 @@
     if (!document.documentElement.classList.contains('nh3-lf-on')) {
       const nat = host.querySelector('.box-shadow-book');
       const w = nat && nat.getBoundingClientRect().width;
-      if (w > 40) document.documentElement.style.setProperty('--nh3-lf-cw', Math.round(w) + 'px');
+      if (w > 40) {
+        document.documentElement.style.setProperty('--nh3-lf-cw', Math.round(w) + 'px');
+        document.documentElement.style.setProperty('--nh3-lf-fs', getComputedStyle(nat).fontSize); // words the size of ABS's
+      }
     }
     nh3Cls(document.documentElement, 'add', 'nh3-lf-on');
     let g = document.getElementById('nh3-lf-grid');
@@ -16241,6 +17058,57 @@
     ta.focus();
   }
 
+  // Take books out of a collection. ABS's own list had a button per row; our cover grid
+  // replaces that list, so without this there was no way left to remove a book.
+  // The bar lives inside the grid: the pages hide or count everything else around it.
+  function nhColPickOff(grid) {
+    if (!grid) return;
+    grid.classList.remove('nh-col-picking');
+    const bar = grid.querySelector('.nh-col-pickbar'); if (bar) bar.remove();
+    grid.querySelectorAll('.nh-col-tile').forEach((t) => { t.classList.remove('nh-on'); t.removeAttribute('role'); t.removeAttribute('aria-checked'); });
+  }
+  function nhColPickOn(col, done) {
+    const grid = document.getElementById('nh-col-grid');
+    if (!grid) return;
+    if (grid.classList.contains('nh-col-picking')) { nhColPickOff(grid); return; }
+    const t = nhImpT();
+    const bar = document.createElement('div'); bar.className = 'nh-col-pickbar';
+    const hint = document.createElement('span'); hint.className = 'nh-col-pickhint'; hint.textContent = t('rcHint');
+    const status = document.createElement('span'); status.className = 'nh-rt-status'; status.setAttribute('role', 'status');
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'nh-imp-cancel'; cancel.textContent = t('impCancel');
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'nh-imp-go';
+    const picked = () => Array.prototype.map.call(grid.querySelectorAll('.nh-col-tile.nh-on'), (x) => x.dataset.nhId);
+    const count = () => { const n = picked().length; go.textContent = nhImpFmt(t('rcGo'), [n]); go.disabled = !n; };
+    [hint, status, cancel, go].forEach((x) => bar.appendChild(x));
+    grid.classList.add('nh-col-picking');
+    grid.querySelectorAll('.nh-col-tile').forEach((x) => { x.setAttribute('role', 'checkbox'); x.setAttribute('aria-checked', 'false'); });
+    grid.insertBefore(bar, grid.firstChild);
+    if (!grid.dataset.nhPick) {
+      grid.dataset.nhPick = '1';
+      // before the tile's own click, which would open the book
+      grid.addEventListener('click', (e) => {
+        const tile = e.target.closest('.nh-col-tile');
+        if (!tile || !grid.classList.contains('nh-col-picking')) return;
+        e.preventDefault(); e.stopPropagation();
+        tile.setAttribute('aria-checked', String(tile.classList.toggle('nh-on')));
+        if (grid.__nhPickCount) grid.__nhPickCount();
+      }, true);
+    }
+    grid.__nhPickCount = count;
+    cancel.addEventListener('click', () => nhColPickOff(grid));
+    go.addEventListener('click', () => {
+      const ids = picked();
+      if (!ids.length || go.dataset.busy) return;
+      go.dataset.busy = '1'; status.textContent = '…';
+      const fail = () => { status.textContent = '✗'; delete go.dataset.busy; };
+      fetch('/api/collections/' + col.id + '/batch/remove', { method: 'POST', headers: { Authorization: 'Bearer ' + (window.__NH_TOKEN || getTokenNH()), 'Content-Type': 'application/json' }, body: JSON.stringify({ books: ids }) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((c2) => { if (!c2) { fail(); return; } nhColPickOff(grid); done(c2); })
+        .catch(fail);
+    });
+    count();
+  }
+
   // Add-books modal for the collection detail page: search books (and authors,   // clicking an author adds all their books), then POST /batch/add. Books already
   // in the collection are shown ticked and non-selectable.
   function nhColAddBooks(col) {
@@ -16877,7 +17745,7 @@
 
     // ---- "Add books" as a title-row action ----
     if (canEdit && actions) {
-      let ab = actions.querySelector(':scope > .nh-col-addbtn');
+      let ab = actions.querySelector(':scope > .nh-col-addbtn:not(.nh-col-rmbtn)');
       if (!ab) {
         ab = document.createElement('button');
         ab.type = 'button'; ab.className = 'nh-col-addbtn';
@@ -16888,6 +17756,16 @@
       const albl = ab.querySelector('.nh-col-addbtn-lbl');
       const want = T.abTitle || PANEL_T.en.abTitle;
       if (albl && albl.textContent !== want) albl.textContent = want;
+      // "Remove books": pick them on the covers (nothing to pick in an empty collection)
+      let rb = actions.querySelector(':scope > .nh-col-rmbtn');
+      if (!rb && books.length) {
+        rb = document.createElement('button');
+        rb.type = 'button'; rb.className = 'nh-col-addbtn nh-col-rmbtn';
+        rb.innerHTML = '<span class="material-symbols">remove</span><span class="nh-col-addbtn-lbl"></span>';
+        rb.addEventListener('click', () => { const c = nhColGet(id); if (c) nhColPickOn(c, nhColSaved); });
+        actions.appendChild(rb);
+      } else if (rb && !books.length) { rb.remove(); rb = null; }
+      if (rb) nhTxt(rb.querySelector('.nh-col-addbtn-lbl'), nhImpT()('rcBtn'));
     }
 
     // ---- the cover grid (rebuilt only when the book set changes) ----
@@ -16896,12 +17774,14 @@
     if (!grid || nhCol.sig !== sig) {
       nhCol.sig = sig;
       if (!grid) { grid = document.createElement('div'); grid.id = 'nh-col-grid'; }
+      nhColPickOff(grid);
       grid.textContent = '';
       books.forEach((b) => {
         const md = (b.media && b.media.metadata) || {};
         const btitle = md.title || '';
         const tile = document.createElement('a');
         tile.className = 'nh-col-tile';
+        tile.dataset.nhId = b.id;
         tile.href = getBaseNH() + '/library/' + (b.libraryId || col.libraryId) + '/item/' + b.id;
         tile.addEventListener('click', (e) => { e.preventDefault(); NH3.go('/library/' + (b.libraryId || col.libraryId) + '/item/' + b.id); });
         const cover = document.createElement('div');
@@ -16909,7 +17789,7 @@
         const img = document.createElement('img');
         img.loading = 'lazy';
         img.alt = btitle;
-        img.src = getBaseNH() + '/api/items/' + b.id + '/cover?width=300';
+        img.src = getBaseNH() + '/api/items/' + b.id + '/cover?width=' + (nh3ZoomBig() ? 600 : 300);
         img.addEventListener('error', () => {
           img.remove();
           const ph = document.createElement('div'); ph.className = 'nh-col-ph'; ph.textContent = btitle; cover.appendChild(ph);
@@ -17195,7 +18075,7 @@
 
   // Your photo on the account button, in place of ABS's person icon
   function nh3AccountPhoto() {
-    const btns = document.querySelectorAll('header.box-shadow-appbar button[aria-label="Account Menu"]');
+    const btns = document.querySelectorAll('header.box-shadow-appbar > div.ms-auto > div:last-child > button');
     const off = nhSettings.accountPhoto === false;
     const uid = NH3.user && NH3.user.id;
     if (uid && !off) nhScFetch(); // the avatars map
@@ -17229,7 +18109,7 @@
 
   // The account menu button in ABS 3's top bar (the wide one, or the round one on phones)
   function nh3AccountBtn() {
-    const bs = document.querySelectorAll('header.box-shadow-appbar button[aria-label="Account Menu"]');
+    const bs = document.querySelectorAll('header.box-shadow-appbar > div.ms-auto > div:last-child > button');
     for (const b of bs) if (b.offsetParent) return b;
     return bs[0] || null;
   }
@@ -17256,8 +18136,27 @@
     const before = Array.prototype.find.call(col.children, (c) => c.contains(heat));
     return before ? { host: col, before: before } : null;
   }
+  // How many times bigger the year heatmap can be drawn to fill its panel (the rules are in
+  // pages.js, HEAT). Only the width counts, so our own change of its height cannot loop.
+  let nh3HeatRo = null, nh3HeatOn = null;
+  function nh3Heat() {
+    const cell = document.querySelector('.page-bg-gradient .listening-heatmap-cell');
+    const panel = cell && cell.closest('.bg-heatmap-bg'), box = panel && panel.parentElement;
+    const w = cell ? parseFloat(cell.parentElement.style.width) : 0;
+    if (!box || !w) return;
+    if (nh3HeatOn !== panel && window.ResizeObserver) {
+      if (nh3HeatRo) nh3HeatRo.disconnect();
+      nh3HeatOn = panel;
+      nh3HeatRo = new ResizeObserver(() => nh3Heat());
+      nh3HeatRo.observe(panel);
+    }
+    // panel = 10px, 36px for the days, the drawing without its last gap, the same 14px as above, 10px
+    const k = Math.max(0.6, (panel.clientWidth - 20 - 36 - 4) / (w - 2)).toFixed(3);
+    if (box.style.getPropertyValue('--nh3-hk') !== k) box.style.setProperty('--nh3-hk', k);
+  }
   function nh3Stats() {
     if (NH3.route().name !== 'account-stats') return;
+    nh3Heat();
     nhYourStatsExtras();
     nhStatsScoreboard();
     nhWeekChart();
@@ -17407,8 +18306,12 @@
     const px = p && p.offsetParent !== null ? parseInt(p.textContent, 10) : 0;
     const z = String(px >= 60 && px <= 220 ? Math.round(px / 120 * 1000) / 1000 : 1);
     const st = document.documentElement.style;
-    if (st.getPropertyValue('--nh3-zoom') !== z) st.setProperty('--nh3-zoom', z);
+    if (st.getPropertyValue('--nh3-zoom') === z) return;
+    st.setProperty('--nh3-zoom', z);
+    // big covers need the sharper picture
+    if (nh3ZoomBig()) document.querySelectorAll('#nh-col-grid img[src*="width=300"]').forEach((i) => { i.src = i.src.replace('width=300', 'width=600'); });
   }
+  function nh3ZoomBig() { return (parseFloat(document.documentElement.style.getPropertyValue('--nh3-zoom')) || 1) > 1.2; }
   document.addEventListener('click', (e) => {
     if (e.target.closest && e.target.closest('div.fixed.z-60 [role="group"] button')) { requestAnimationFrame(nh3Zoom); setTimeout(nh3Zoom, 60); }
   });
@@ -17453,6 +18356,7 @@
     safe(nhDpRouteGuard);
     safe(nh3AccountPhoto);
     safe(nh3SearchPh);
+    safe(nhGlobalSearch);
     safe(nhReportsBadge);
     safe(nhAmfBadge);
     safe(nhAmfGoto);

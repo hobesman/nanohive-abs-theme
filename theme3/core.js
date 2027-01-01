@@ -1,4 +1,4 @@
-/* NanoHive ABS 3 - Core look  v0.6.1  (injected build) */
+/* NanoHive ABS 3 - Core look  v0.9.1  (injected build) */
 
 /* Runs inline in <head> on ABS 3 (the React/Next.js web client), before ABS
    paints anything. The proxy only inlines this file when the upstream is ABS 3
@@ -35,9 +35,9 @@
     showCustomRecentSeries: true, recentSeriesCount: 12, customSeriesCards: true, showHeroCarousel: true,
     usersSort: 'time',
     familyStats: true, shareReading: true, shareRatingName: true, shareRatings: true,
-    hcSync: false, hcKey: '',
+    hcSync: false, hcKey: '', grDone: '', sgDone: '',
     narratorsCards: true, collectionsPages: true, usersCards: true, statsRanking: true, communityRatings: true,
-    accountPhoto: true, cinematicBg: true, pageTransitions: true,
+    accountPhoto: true, cinematicBg: true, pageTransitions: true, bgMotion: true,
     continueReadingMode: 'combine',
     showRateFinished: true, showMarkFinished: true,
     autoplaySeries: false, finishedTools: true,
@@ -45,19 +45,24 @@
     showRatings: true, showCardRatings: true, ratingLibs: {}, starStep: 0.5,
     globalSearch: true, startPage: '', seriesProgressBadge: true, modernFilters: true,
     libViews: {}, seriesCoverMode: 'grid', bookSites: null,
-    iconSet: 'classic', coverColors: true, showUpNext: true, showGoal: true, yearGoal: 0, themeMode: '', reader: null
+    iconSet: 'classic', coverColors: true, showUpNext: true, showGoal: true, yearGoal: 0, themeMode: '', reader: null,
+    keepSpeed: true, resumeBack: 5, latestHide: false, joinVersions: true,
+    mkShape: 'round', mkFin: 'check', mkDnf: 'book_off', mkPrg: '', mkFinC: '', mkDnfC: '', mkPrgC: '', mkBar: true
   };
   var CFG = (window.NH_CONFIG && typeof window.NH_CONFIG === 'object') ? window.NH_CONFIG : {};
   var SRV = (window.NH_SERVER_CONFIG && typeof window.NH_SERVER_CONFIG === 'object') ? window.NH_SERVER_CONFIG : {};
   // Admin-saved server defaults, minus what must never become everyone's default:
   // the old build stamp, the personal consent switches, the personal Hardcover key
   // and the Goodreads helper address (a server fact, not a look). Same rules as ABS 2.
-  var PERSONAL = ['themeVersion', 'familyStats', 'shareReading', 'shareRatingName', 'shareRatings', 'hcSync', 'hcKey', 'goodreadsUrl', 'yearGoal', 'reader', 'themeMode'];
+  var PERSONAL = ['themeVersion', 'familyStats', 'shareReading', 'shareRatingName', 'shareRatings', 'hcSync', 'hcKey', 'grDone', 'sgDone', 'goodreadsUrl', 'yearGoal', 'reader', 'themeMode'];
   var SRVUI = {};
   Object.keys(SRV).forEach(function (k) { if (PERSONAL.indexOf(k) === -1) SRVUI[k] = SRV[k]; });
   // Admin kill switches win over personal settings; redesigned pages are the admin's call.
   var LOCKS = { lockRatings: 'showRatings', lockCardRatings: 'showCardRatings', lockGlobalSearch: 'globalSearch', lockHeroCarousel: 'showHeroCarousel' };
   var PAGES = ['narratorsCards', 'collectionsPages', 'usersCards', 'statsRanking', 'accountPhoto', 'cinematicBg', 'pageTransitions', 'communityRatings'];
+  // everyone's own choice too; only the admin's OFF is final
+  var PAGES_OWN = ['cinematicBg', 'pageTransitions'];
+  function forcedPage(k) { return PAGES_OWN.indexOf(k) >= 0 ? SRVUI[k] === false : Object.prototype.hasOwnProperty.call(SRVUI, k); }
 
   // what the proxy may write into the page before first paint (njs look(), keep in step)
   var LOOK_KEYS = ['baseTheme', 'accentColor', 'mainFont', 'fontScale', 'iconSet', 'colorizeLogo', 'showLogoText'];
@@ -118,7 +123,7 @@
     var saved = readSaved(uid);
     Object.keys(saved).forEach(function (k) { s[k] = copy(saved[k]); });
     Object.keys(LOCKS).forEach(function (lk) { if (SRVUI[lk]) s[LOCKS[lk]] = false; });
-    PAGES.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(SRVUI, k)) s[k] = SRVUI[k] !== false; });
+    PAGES.forEach(function (k) { if (forcedPage(k)) s[k] = SRVUI[k] !== false; });
     return s;
   }
 
@@ -161,6 +166,16 @@
   // and calls NH3.repaint() with the id.
   function cleanUid(x) { return (typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x)) ? x : ''; }
 
+  // The phone's status bar and Chrome's own bar take the page's colour (ABS 3 has a fixed
+  // grey there). The first such tag in the page counts, so ours goes on top of ABS's.
+  var tones = null;
+  function tint() {
+    var c = tones && tones[document.documentElement.classList.contains('theme-light') ? 1 : 0], m = document.getElementById('nh3-tone');
+    if (!c || !document.head) return;
+    if (!m) { m = document.createElement('meta'); m.id = 'nh3-tone'; m.setAttribute('name', 'theme-color'); document.head.insertBefore(m, document.head.firstChild); }
+    if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+  }
+
   function paint(uid) {
     var settingsKey = keyFor(uid);
     var all = resolve(uid);
@@ -177,7 +192,7 @@
     var t = THEMES[s.baseTheme] || THEMES.warm;
     var lt = LIGHTS[s.baseTheme] || LIGHTS.warm;
 
-    var icons = ['line', 'light', 'solid'].indexOf(s.iconSet) >= 0 ? s.iconSet : 'classic';
+    var icons = ['line', 'light', 'solid', 'duo', 'pixel', 'sketch', 'stamp'].indexOf(s.iconSet) >= 0 ? s.iconSet : 'classic';
 
     var rgb = function (hex) {
       var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -283,9 +298,11 @@
 
       /* --- icon sets: same code points and names as ABS's Material Symbols (build3/icons).
          app.js marks the few names a set does not have (nhi-x), those stay Material ------- */
-      icons === 'classic' ? '' : [
-        '@font-face{font-family:"NH Icons";src:url(/_nh/v3/icons/' + icons + '.woff2) format("woff2");font-display:block;}',
-        '@font-face{font-family:"NH Icons Solid";src:url(/_nh/v3/icons/solid.woff2) format("woff2");font-display:block;}',
+      // the crossed-out book (did not finish) is ours: Material has none. One code point, the other sets draw their own
+      '@font-face{font-family:"NH Extra";src:url(/_nh/v3/icons/extra.woff2?3) format("woff2");font-display:block;unicode-range:U+F0001-F0002;}',
+      icons === 'classic' ? '.material-symbols{font-family:"Material Symbols Rounded","NH Extra" !important;}' : [
+        '@font-face{font-family:"NH Icons";src:url(/_nh/v3/icons/' + icons + '.woff2?5) format("woff2");font-display:block;}',
+        '@font-face{font-family:"NH Icons Solid";src:url(/_nh/v3/icons/' + (/pixel|sketch|stamp/.test(icons) ? icons + '-solid' : 'solid') + '.woff2?5) format("woff2");font-display:block;}',
         ':root{--nh-icons:"NH Icons","Material Symbols Rounded";}',
         '.material-symbols:not(.nhi-x){font-family:"NH Icons","Material Symbols Rounded" !important;font-weight:normal !important;font-feature-settings:"liga";}',
         '.material-symbols.nhi-s{font-family:"NH Icons Solid","Material Symbols Rounded" !important;}'
@@ -329,7 +346,7 @@
       '.box-shadow-side nav a > div.absolute.bg-yellow-400{display:none !important;}',
       /* --- phone menu drawer: v2 core.js MOBILE #nh-mobile-drawer, on ABS 3's own drawer --- */
       // the rail rules above size entries for an 80px column; the drawer is a 256px list
-      '.box-shadow-side.fixed.z-70{background:linear-gradient(180deg, rgba(var(--nh-bg-rgb),0.98) 0%, rgba(var(--nh-bg-rgb),0.94) 100%) !important;-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%);border-inline-end:1px solid var(--nh-hairline-lit,rgba(255,255,255,0.12)) !important;box-shadow:14px 0 44px rgba(0,0,0,0.5) !important;}',
+      '.box-shadow-side.fixed.z-70{background:linear-gradient(180deg, rgb(var(--nh-bg-rgb)) 0%, rgb(var(--nh-bg-rgb)) 100%) !important;border-inline-end:1px solid var(--nh-hairline-lit,rgba(255,255,255,0.12)) !important;box-shadow:14px 0 44px rgba(0,0,0,0.5) !important;}',
       ':root.theme-light .box-shadow-side.fixed.z-70{box-shadow:14px 0 44px rgba(0,0,0,0.18) !important;}',
       '.box-shadow-side.fixed.z-70 > div.border-b{border-color:var(--nh-hairline) !important;}',
       '.box-shadow-side.fixed.z-70 > div.border-b p.uppercase{color:var(--nh-muted) !important;letter-spacing:0.12em;}',
@@ -369,14 +386,14 @@
       '.page-bg-gradient{background-attachment:fixed, fixed;}',
       ':root.theme-light header.box-shadow-appbar{background-color:rgba(var(--nh-bg-rgb), 0.5) !important;}',
       'header.box-shadow-appbar{background-color:rgba(var(--nh-bg-rgb), 0.45) !important;backdrop-filter:blur(28px) saturate(150%);-webkit-backdrop-filter:blur(28px) saturate(150%);border-bottom:1px solid var(--nh-hairline-lit);box-shadow:none !important;}',
-      'header.box-shadow-appbar [cy-id="control-wrapper"],header.box-shadow-appbar button[aria-label="Account Menu"]{background-color:rgba(255,255,255,0.05) !important;border:1px solid var(--nh-hairline-lit) !important;border-radius:11px !important;color:var(--nh-text-2) !important;}',
+      'header.box-shadow-appbar [cy-id="control-wrapper"],header.box-shadow-appbar > div.ms-auto > div:last-child > button{background-color:rgba(255,255,255,0.05) !important;border:1px solid var(--nh-hairline-lit) !important;border-radius:11px !important;color:var(--nh-text-2) !important;}',
       'header.box-shadow-appbar [cy-id="control-wrapper"]:focus-within{background-color:rgba(255,255,255,0.1) !important;border-color:var(--nh-amber) !important;}',
 
       /* --- our footer line under ABS's version (app.js adds it) --------------- */
       '.nh3-vf{display:block;margin-top:3px;padding:0 2px;text-align:center;font-size:0.625rem;line-height:1.25;color:var(--nh-muted-2);text-decoration:none;overflow-wrap:anywhere;}',
       '.nh3-vf span{display:block;}',
       // ABS gives the rail footer a fixed 4rem; let it grow by our line (the menu above scrolls)
-      '.box-shadow-side nav + div:has(.nh3-vf){height:auto !important;}',
+      '.box-shadow-side nav ~ div:has(.nh3-vf){height:auto !important;}',
       '.nh3-vf:hover{color:var(--nh-amber);}'
     ].join('');
 
@@ -384,8 +401,14 @@
       var st = document.getElementById('nh3-core');
       if (!st) { st = document.createElement('style'); st.id = 'nh3-core'; (document.head || document.documentElement).appendChild(st); }
       st.textContent = css;
+      // the marks on covers as they were last time (mine.js makes them), so nothing changes shape after the first paint
+      if (!document.getElementById('p3-marks')) {
+        var mk = ''; try { mk = localStorage.getItem('nh3-marks:' + uid) || ''; } catch (e) {}
+        if (mk) { var ms = document.createElement('style'); ms.id = 'p3-marks'; ms.textContent = mk; (document.head || document.documentElement).appendChild(ms); }
+      }
       // ABS's own series cards instead of v2's stacked deck (pages.js and styles.js read this)
       document.documentElement.classList.toggle('nh-stock-series', s.customSeriesCards === false);
+      document.documentElement.classList.toggle('nh-still', s.bgMotion === false);
 
       var families = ['Spectral:wght@400;500;600;700'];
       if (font.toLowerCase() !== 'spectral' && font !== 'OpenDyslexic') families.push(font.replace(/ /g, '+') + ':wght@400;500;600;700');
@@ -396,6 +419,8 @@
       if (font === 'OpenDyslexic' && !document.getElementById('nh3-font-od')) { var od = document.createElement('link'); od.rel = 'stylesheet'; od.id = 'nh3-font-od'; od.href = '/_nh/v3/fonts/opendyslexic.css'; (document.head || document.documentElement).appendChild(od); }
     } catch (e) {}
 
+    tones = [t.canvas, lt.canvas];
+    tint();
     return { settings: s, theme: t, settingsKey: settingsKey, uid: uid };
   }
 
@@ -407,9 +432,11 @@
     // user's choice: storing them would pin them after the admin changes their mind.
     var forced = {};
     Object.keys(LOCKS).forEach(function (lk) { if (SRVUI[lk]) forced[LOCKS[lk]] = 1; });
-    PAGES.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(SRVUI, k)) forced[k] = 1; });
+    PAGES.forEach(function (k) { if (forcedPage(k)) forced[k] = 1; });
+    var mine = {};
+    try { mine = JSON.parse(localStorage.getItem(keyFor(NH3.uid)) || '{}') || {}; } catch (e) {}
     Object.keys(settings).forEach(function (k) {
-      if (forced[k]) return;
+      if (forced[k]) { if (mine[k] !== undefined) diff[k] = mine[k]; return; }
       if (JSON.stringify(settings[k]) !== JSON.stringify(b[k])) diff[k] = settings[k];
     });
     return diff;
@@ -417,11 +444,12 @@
 
   // Shared with the other theme3 files (they run at the end of <body>).
   var cur = paint(cleanUid(window.NH_USER_ID));
-  var NH3 = window.NH3 = { cfg: CFG, srv: SRV, srvUi: SRVUI, defaults: DEFAULTS, themes: THEMES, lights: LIGHTS, locks: LOCKS, pagesKeys: PAGES, saveHooks: [], repaintHooks: [] };
+  var NH3 = window.NH3 = { cfg: CFG, srv: SRV, srvUi: SRVUI, defaults: DEFAULTS, themes: THEMES, lights: LIGHTS, locks: LOCKS, pagesKeys: PAGES, pagesOwn: PAGES_OWN, saveHooks: [], repaintHooks: [] };
   var adopt = function (c) { NH3.settings = c.settings; NH3.theme = c.theme; NH3.settingsKey = c.settingsKey; NH3.uid = c.uid; return c; };
   adopt(cur);
+  NH3.tint = tint;
   NH3.goodreadsUrl = String(SRV.goodreadsUrl || '');
-  NH3.isLocked = function (key) { return Object.keys(LOCKS).some(function (lk) { return LOCKS[lk] === key && SRVUI[lk]; }); };
+  NH3.isLocked = function (key) { return (PAGES_OWN.indexOf(key) >= 0 && SRVUI[key] === false) || Object.keys(LOCKS).some(function (lk) { return LOCKS[lk] === key && !!SRVUI[lk]; }); };
   NH3.baseSettings = baseSettings;
   NH3.repaint = function (newUid) {
     var c = adopt(paint(cleanUid(newUid === undefined ? NH3.uid : newUid)));

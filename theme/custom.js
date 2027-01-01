@@ -913,12 +913,20 @@
   }
 
   window.__nhForkGsMore = function (q, exact, libs, tok) {
+    // theme3 leaves empty sections out
+    if (exact) exact = { books: exact.books || [], series: exact.series || [], authors: exact.authors || [] };
     if (!exact || exact.books.length >= MIN_EXACT || !libs || !libs.length) return Promise.resolve(null);
     // While this runs the panel says so (instead of a bare "No results").
     GS.awaiting = 0;
     GS.pending = q;
     refreshPanel();
-    return findMore(q, exact, libs, tok).finally(() => {
+    return findMore(q, exact, libs, tok).then((m) => {
+      // theme3 opens a result by its address, ABS 2's theme by its ids
+      if (m && window.NH3) [].concat(m.books, m.series, m.authors).forEach((x) => x.copies.forEach((c) => {
+        if (!c.path) c.path = '/library/' + c.lib.id + (c.itemId ? '/item/' + c.itemId : c.seriesId ? '/series/' + c.seriesId : '/authors/' + c.authorId);
+      }));
+      return m;
+    }).finally(() => {
       if (GS.pending === q) { GS.pending = null; refreshPanel(); }
     });
   };
@@ -1086,13 +1094,14 @@
   } catch (e) {}
   // A new search clears the labels until its own close matches arrive.
   document.addEventListener('input', (e) => {
-    if (e.target && e.target.closest && e.target.closest('#appbar form[role="search"]')) {
+    if (e.target && e.target.closest && e.target.closest('#appbar form[role="search"], .nh-gs-box')) {
       GS.split = null; GS.counts = null; GS.pending = null;
       GS.awaiting = (e.target.value || '').trim().length >= 2 ? Date.now() : 0;
     }
   }, true);
 
-  // ---- ABS 3: its own search box, with its own results menu ----
+  // ---- ABS 3 with "search all libraries" switched off: ABS's own search box ----
+  // (Switched on, the theme's box is there instead and uses the code above.)
   // Its search runs on the ABS server, out of reach from here, so this looks up
   // the exact hits itself and, when there are fewer than MIN_EXACT books, adds the
   // close matches at the end of the menu.

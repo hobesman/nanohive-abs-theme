@@ -5,6 +5,18 @@
 
 js_import nh_fork from nh-fork.js;
 
+# Browser tab icon: the server's logo, in the page and at /favicon.ico (fork/nh-fork.js).
+js_set $nh_fork_icon nh_fork.iconLink;
+set $nh_fork_logo "${NH_LOGO_URL}";
+location ~ ^(?:/[A-Za-z0-9._~-]+)*/favicon\.ico$ {
+    js_content nh_fork.favicon;
+}
+location @nh_fork_abs_icon {
+    proxy_pass ${ABS_UPSTREAM};
+    proxy_set_header Host $nh_host;
+    proxy_set_header Cookie "";
+}
+
 # Readaloud index for the Format filter's "Readaloud" value (fork/nh-fork.js).
 # The body is a short list of item ids; the ABS answer for up to 20 books is
 # buffered in memory, so the internal location gets a generous buffer.

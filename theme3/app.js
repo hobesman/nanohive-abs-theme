@@ -1,4 +1,4 @@
-/* NanoHive ABS 3 - App  v0.8.1  (injected build) */
+/* NanoHive ABS 3 - App  v0.9.2  (injected build) */
 
 /* Runs at the end of <body> on ABS 3, after i18n.js and before the feature files
    (panel.js, book.js, library.js, home.js, stats.js). Shared plumbing only:
@@ -24,7 +24,7 @@
   if (!window.__NH_V3 || !window.NH3) return;
   var NH3 = window.NH3;
 
-  var NH_VERSION = 'v3.0.1';
+  var NH_VERSION = 'v3.5.1';
   var RELEASES = 'https://github.com/rodzalendo/nanohive-abs-theme/releases';
   NH3.version = NH_VERSION;
 
@@ -80,7 +80,7 @@
       var h = new Headers(opts.headers || {});
       h.set('X-NH-Req', '1');
       if (opts.body && typeof opts.body === 'string' && !h.has('Content-Type')) h.set('Content-Type', 'application/json');
-      return realFetch(path, { method: opts.method || 'GET', body: opts.body, headers: h, credentials: 'same-origin', signal: opts.signal, cache: opts.cache });
+      return realFetch(path, { method: opts.method || 'GET', body: opts.body, headers: h, credentials: 'same-origin', signal: opts.signal, cache: opts.cache, keepalive: !!opts.keepalive });
     };
     return send().then(function (r) {
       if (r.status !== 401) return r;
@@ -411,12 +411,17 @@
   // started: nothing runs before React has taken the page over (see start below),
   // a timer or a late fetch calling schedule() early must not touch the DOM
   var queued = false, running = false, started = false;
+  // Safety net: changes a pass makes itself may ask for 3 more passes in a row,
+  // then only the heartbeat goes on. A write that forgets to compare first can
+  // no longer keep the page (and the CPU) busy forever.
+  var obs = null, ownRow = 0;
   function runTasks() {
     queued = false;
     if (!started) return;
     running = true;
     tasks.forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.warn('[NanoHive]', e); } });
     running = false;
+    if (obs && obs.takeRecords().length && ownRow < 3) { ownRow++; schedule(); }
   }
   function schedule() {
     if (queued) return;
@@ -444,14 +449,25 @@
     if (prefs.dead || !NH3.uid) return;
     clearTimeout(prefs.timer);
     prefs.sentAt = Date.now();
-    prefs.timer = setTimeout(function () {
-      var ts = Date.now(), uid = NH3.uid;
-      NH3.post('/_nh/api/prefs', { settings: diff, ts: ts }).then(function (r) {
-        if (r.status === 404) prefs.dead = true;
-        else if (r.ok) { try { localStorage.setItem('nh-settings-ts:' + uid, String(ts)); } catch (e) {} }
-      }).catch(function () {});
-    }, 800);
+    prefs.next = { diff: diff, uid: NH3.uid };
+    prefs.timer = setTimeout(prefsSend, 800);
   }
+  function prefsSend(leaving) {
+    var n = prefs.next, ts = Date.now();
+    clearTimeout(prefs.timer);
+    prefs.next = null;
+    if (!n || n.uid !== NH3.uid) return;
+    var body = JSON.stringify({ settings: n.diff, ts: ts });
+    // keepalive outlives the page, but browsers only take 64 KB of it
+    NH3.api('/_nh/api/prefs', { method: 'POST', body: body, keepalive: leaving === true && body.length < 60000 }).then(function (r) {
+      if (r.status === 404) prefs.dead = true;
+      else if (r.ok) { try { localStorage.setItem('nh-settings-ts:' + n.uid, String(ts)); } catch (e) {} }
+    }).catch(function () {});
+  }
+  // a phone may drop the page as soon as it is out of sight: what was just changed goes out now
+  function prefsLeave() { if (prefs.next) prefsSend(true); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) prefsLeave(); });
+  window.addEventListener('pagehide', prefsLeave);
   NH3.saveHooks.push(function (diff) { prefsPush(diff); });
   function prefsPull(again) {
     if (prefs.dead || !NH3.uid || (prefs.pulledFor === NH3.uid && !again)) return;
@@ -509,6 +525,7 @@
   };
   new MutationObserver(function () {
     var now = modeNow();
+    NH3.tint();
     if (NH3.ready && !document.documentElement.classList.contains('nh3-ready')) { document.documentElement.classList.add('nh3-ready'); NH3.repaint(); schedule(); }
     if (!mode.on || mode.busy || !now || now === mode.cur || !NH3.uid) return;
     mode.cur = now;
@@ -539,11 +556,16 @@
     // the phone menu drawer repeats the logo and name, in a plain div
     var d = document.querySelector('.box-shadow-side.fixed.z-70 > div:first-child > div:has(> img)');
     if (d) { d.classList.add('nh3-drawer-brand'); brandIn(d); }
+    // the login page has them once more, and iPhones read the name for the home screen from the page
+    var l = document.querySelector('.page-bg-gradient > div.absolute.h-16');
+    if (l && l.querySelector(':scope > img')) brandIn(l);
+    var ap = NH3.settings.appName && document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (ap && ap.getAttribute('content') !== NH3.settings.appName) ap.setAttribute('content', NH3.settings.appName);
   }
   function brandIn(a) {
     var s = NH3.settings;
     var img = a.querySelector('img');
-    var span = a.querySelector('span.text-xl');
+    var span = a.querySelector('span.text-xl, p.text-xl');
     if (img) {
       if (!img.dataset.nhStock) img.dataset.nhStock = img.getAttribute('src') || '';
       var want = s.logoUrl || img.dataset.nhStock;
@@ -570,7 +592,7 @@
   // draw nothing, so those elements are marked and keep ABS's font. Filled play, pause and
   // star icons take the solid drawing in every set.
   var ICONS = {};
-  ('dark_mode light_mode account_balance add add_row_below arrow_back arrow_back_ios_new arrow_downward arrow_drop_down arrow_drop_up arrow_forward arrow_forward_ios arrow_left arrow_right arrow_upward audio_file auto_awesome auto_fix_high auto_stories badge bar_chart bedtime beenhere block bolt book bookmark bookmark_add bookmark_border bookmarks business calendar_today cancel cast castle category check check_circle chevron_left chevron_right child_care clear close collections_bookmark content_copy create_new_folder database delete description devices done download download_done drag_handle edit edit_note equalizer error error_outline event expand_less expand_more explicit favorite filter filter_alt filter_list first_page flag folder folder_off format_bold format_italic format_list_bulleted format_list_numbered format_quote format_size format_strikethrough fullscreen genres group groups headphones help help_outline hide_image history home image info insert_drive_file keyboard_arrow_down label last_page layers leaderboard library_add library_books library_music link list local_library local_movies local_play local_police login logout medical_services menu menu_book message mic military_tech monitoring more more_vert newsstand notifications palette pause pending person person_add photo_camera play_arrow play_circle playlist_add playlist_add_check playlist_play podcasts priority_high progress_activity psychology public queue_music radio radio_button_checked radio_button_unchecked record_voice_over redo refresh remove reorder replay restaurant rocket_launch rss_feed save schedule science search self_improvement send settings settings_backup_restore share show_chart smart_toy snooze sort sports_esports stacks star stop swap_vert sync theater_comedy toc travel_explore trending_up tune undo unfold_more upload view_list view_module visibility visibility_off volume_down volume_off volume_up warning watch_later zoom_in zoom_out').split(' ').forEach(function (n) { ICONS[n] = 1; });
+  ('account_balance add add_row_below arrow_back arrow_back_ios_new arrow_downward arrow_drop_down arrow_drop_up arrow_forward arrow_forward_ios arrow_left arrow_right arrow_upward audio_file auto_awesome auto_fix_high auto_stories badge bar_chart bedtime block bolt book beenhere bookmark bookmark_add bookmark_border bookmarks business calendar_today cancel cast castle category check check_circle chevron_left chevron_right child_care clear close collections_bookmark content_copy create_new_folder database dark_mode delete description devices done download download_done drag_handle edit edit_note equalizer error error_outline event expand_less expand_more explicit favorite filter filter_alt filter_list first_page flag folder folder_off format_bold format_italic format_list_bulleted format_list_numbered format_quote format_size format_strikethrough fullscreen genres group groups headphones help help_outline hide_image history home image info insert_drive_file keyboard_arrow_down label last_page layers leaderboard light_mode library_add library_books library_music link list local_library local_movies local_play local_police login logout medical_services menu menu_book message mic military_tech monitoring more more_vert newsstand notifications palette pause pending person person_add photo_camera play_arrow play_circle playlist_add playlist_add_check playlist_play podcasts priority_high progress_activity psychology public queue_music radio radio_button_checked radio_button_unchecked record_voice_over redo refresh remove reorder replay restaurant rocket_launch rss_feed save schedule science search self_improvement send settings settings_backup_restore share show_chart smart_toy snooze sort sports_esports stacks star stop swap_vert sync theater_comedy toc travel_explore trending_up tune undo unfold_more upload view_list view_module visibility visibility_off volume_down volume_off volume_up warning watch_later zoom_in zoom_out done_all emoji_events verified heart_broken hourglass_empty do_not_disturb_on thumb_down link_off speed').split(' ').forEach(function (n) { ICONS[n] = 1; });
   var SOLID = { play_arrow: 1, pause: 1, star: 1, stop: 1, bookmark: 1, favorite: 1, folder: 1 };
   function iconSet() {
     var on = NH3.settings.iconSet && NH3.settings.iconSet !== 'classic';
@@ -593,6 +615,7 @@
     if (!rail) return;
     var nav = rail.querySelector('nav');
     var foot = nav && nav.nextElementSibling;
+    if (foot && foot.id === 'nh3-dr') foot = foot.nextElementSibling; // our own rows in the phone menu (phone.js)
     if (!foot || foot.querySelector('.nh3-vf')) return;
     var a = document.createElement('a');
     a.className = 'nh3-vf';
@@ -818,6 +841,76 @@
   // switching the ABS theme only changes the class on <html>
   new MutationObserver(lightPass).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
+  // --- three dots menus: the way into a submenu (#46) ---
+  // ABS closes a submenu the moment the mouse leaves its row, so a diagonal move
+  // over the next row loses it. While the mouse is heading for the submenu, the
+  // menu does not get to see that it left. Turning away or stopping for 0.3 s ends
+  // that, and the menu then hears about the move after all.
+  (function () {
+    var hold = null, replay = false, trail = [];
+    function subOf(row) {
+      var s = row && row.nextElementSibling;
+      return s && s.tagName === 'DIV' && s.classList.contains('absolute') && s.classList.contains('shadow-lg') ? s : null;
+    }
+    // inside the triangle from where the mouse came from to the submenu's near edge
+    function heading(a, x, y, sub) {
+      var r = sub.getBoundingClientRect(), right = r.left + r.width / 2 > a.x, edge = right ? r.left : r.right;
+      var way = Math.abs(edge - a.x), gone = right ? x - a.x : a.x - x;
+      if (gone <= 0 || !way) return false;
+      var k = Math.min(1, gone / way);
+      return y >= a.y + (r.top - 12 - a.y) * k - 2 && y <= a.y + (r.bottom + 12 - a.y) * k + 2;
+    }
+    function tell(el, type, to) {
+      el.dispatchEvent(new MouseEvent(type, { bubbles: type !== 'mouseleave', cancelable: true, view: window, relatedTarget: to || null, clientX: trail.length ? trail[trail.length - 1].x : 0, clientY: trail.length ? trail[trail.length - 1].y : 0 }));
+    }
+    function release(to, over) {
+      var h = hold;
+      if (!h) return;
+      hold = null; clearTimeout(h.timer);
+      if (!h.row.isConnected) return;
+      replay = true;
+      try {
+        tell(h.row, 'mouseout', to); tell(h.row, 'mouseleave', to);
+        if (over && to) tell(to, 'mouseover', h.row);
+      } finally { replay = false; }
+    }
+    function giveUp() {
+      var p = trail[trail.length - 1], el = p && document.elementFromPoint(p.x, p.y);
+      if (hold && el && hold.row.contains(el)) { clearTimeout(hold.timer); hold = null; return; } // back on the row
+      release(el, true);
+    }
+    function arm() { clearTimeout(hold.timer); hold.timer = setTimeout(giveUp, 300); }
+    function onCross(e) {
+      if (replay || !e.isTrusted) return;
+      var t = e.target;
+      if (!t || t.nodeType !== 1) return;
+      if (!hold) {
+        if (e.type !== 'mouseout' && e.type !== 'mouseleave') return;
+        var row = t.closest('button[role="menuitem"][aria-haspopup], .shadow-lg > .cursor-default'), to = e.relatedTarget;
+        if (!row || (to && row.contains(to))) return;
+        var sub = subOf(row);
+        if (!sub || (to && sub.contains(to))) return;
+        var from = trail[0];
+        if (!from || !heading(from, e.clientX, e.clientY, sub)) return;
+        hold = { row: row, sub: sub, from: from, timer: 0 };
+        arm();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (!hold.sub.isConnected) { clearTimeout(hold.timer); hold = null; return; }
+      if (hold.sub.contains(t) && e.type === 'mouseover') { release(t, false); return; } // arrived
+      if (hold.row.parentNode && (hold.row.contains(t) || hold.sub.contains(t) || t.closest('.border-black-200.shadow-lg'))) e.stopImmediatePropagation();
+    }
+    ['mouseout', 'mouseleave', 'mouseover'].forEach(function (n) { window.addEventListener(n, onCross, true); });
+    window.addEventListener('mousemove', function (e) {
+      var now = e.timeStamp;
+      trail.push({ x: e.clientX, y: e.clientY, t: now });
+      while (trail.length > 2 && now - trail[0].t > 80) trail.shift();
+      if (!hold) return;
+      if (heading(hold.from, e.clientX, e.clientY, hold.sub)) arm(); else giveUp();
+    }, { capture: true, passive: true });
+  })();
+
   // --- start ---------------------------------------------------------------------------------------
   // setTimeout: the feature files after this one register their tasks first.
   setTimeout(function () {
@@ -829,7 +922,8 @@
       syncUser();
       NH3.onRoute(syncUser);
       runTasks();
-      new MutationObserver(function () { if (!running) schedule(); }).observe(document.body, { childList: true, subtree: true });
+      obs = new MutationObserver(function () { ownRow = 0; if (!running) schedule(); });
+      obs.observe(document.body, { childList: true, subtree: true });
       NH3.onRoute(schedule);
     });
   }, 0);
