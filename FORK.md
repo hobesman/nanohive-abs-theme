@@ -227,7 +227,7 @@ page, with **Request** where Play would be: narrator, length, release date, publ
 language, Audible's rating, description, and similar books in your library. It shows the search
 result at once and fills in the rest from `/_nh/rmab/book?asin=`. RMAB answers that address
 without a login and refuses API tokens on it, so the token is not sent. There is no chapter list
-or file size: RMAB has neither. On ABS 3 the browser's Back button closes one step at a time
+or file size: RMAB has neither. A result you already have opens its own library page instead. On ABS 3 the browser's Back button closes one step at a time
 (confirm, details, results), using NanoHive's own helper (`NH3.player.layerOpen`/`layerGone`).
 
 **In the normal search menu.** Every search of 3 letters or more also asks RMAB (0.7 s after the

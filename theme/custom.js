@@ -553,7 +553,15 @@
     coverFallback(body);
     body.querySelectorAll('.nh-rq-go').forEach((b) => b.addEventListener('click', () => startConfirm(S.results[+b.dataset.i])));
     body.querySelectorAll('.nh-rq-open').forEach((row) => {
-      const open = () => { const b = S.results[+row.dataset.o]; S.scroll = body.scrollTop; panelEl().style.display = 'none'; openPage(b, 'panel'); };
+      const details = (b) => { if (!panelShown()) return; S.scroll = body.scrollTop; panelEl().style.display = 'none'; openPage(b, 'panel'); };
+      const open = () => {
+        const b = S.results[+row.dataset.o];
+        if (!b.isAvailable || !b.plexGuid) { details(b); return; }
+        // Already yours: its own page has more. RMAB knows the ABS item, ABS its library.
+        getJSON('/api/items/' + encodeURIComponent(b.plexGuid)).then((it) => {
+          if (it && it.id && panelShown()) goTo(itemHref(it)); else details(b);
+        }, () => details(b));
+      };
       row.addEventListener('click', (e) => { if (!e.target.closest('button:not(.nh-rq-det)')) open(); });
       row.querySelector('.nh-rq-t').addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
