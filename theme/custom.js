@@ -262,7 +262,8 @@
     #nh-rq .nh-rq-info { flex: 1; min-width: 0; }
     #nh-rq .nh-rq-t { color: var(--nh-text-1, #f4eee2); font-size: 0.95rem; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     #nh-rq .nh-rq-sub { color: var(--nh-muted-2, #8a8075); font-size: 0.8rem; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #nh-rq .nh-rq-act { flex-shrink: 0; }
+    #nh-rq .nh-rq-act { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+    @media (max-width: 560px) { #nh-rq .nh-rq-act { flex-direction: column-reverse; align-items: stretch; text-align: center; } }
     #nh-rq .nh-rq-go { padding: 7px 14px; border-radius: 8px; border: none; cursor: pointer; background: var(--nh-amber, #e0c27a); color: #14110d; font-weight: 600; font-size: 0.85rem; }
     #nh-rq .nh-rq-go:hover { filter: brightness(1.08); }
     #nh-rq .nh-rq-go:disabled { cursor: default; filter: none; opacity: 0.55; }
@@ -280,6 +281,69 @@
     #nh-rq .nh-rq-lib a:hover .nh-rq-t { text-decoration: underline; }
     #nh-rq .nh-rq-score { font-size: 0.75rem; color: var(--nh-amber, #e0c27a); margin-top: 3px; }
     #nh-rq .nh-rq-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    #nh-rq .nh-rq-open { cursor: pointer; }
+    #nh-rq .nh-rq-open:hover .nh-rq-t { text-decoration: underline; }
+
+    #nh-rq-page { position: fixed; right: 0; bottom: 0; z-index: 45; overflow-y: auto; background: var(--nh-canvas, #181512); color: var(--nh-text-2, #d8cfc2); font-family: var(--nh-sans, system-ui); }
+    #nh-rq-page .rp-in { max-width: 1180px; margin: 0 auto; padding: 14px 32px 120px; }
+    #nh-rq-page .rp-back { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 6px 0; margin-bottom: 12px; color: var(--nh-muted-2, #9a9085); font-size: 0.9rem; cursor: pointer; }
+    #nh-rq-page .rp-back:hover { color: var(--nh-text-1, #f4eee2); }
+    /* same places as on ABS's own book page: cover and facts left, title, buttons, text right */
+    #nh-rq-page .rp-top { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: clamp(28px, 7vw, 100px); align-items: start; }
+    #nh-rq-page .rp-cover { display: block; width: 100%; aspect-ratio: 1; border-radius: 20px; object-fit: cover; background: rgba(255,255,255,0.05); box-shadow: 0 18px 50px rgba(0,0,0,0.45); }
+    #nh-rq-page .rp-tag { display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; background: var(--nh-amber-tint, rgba(224,194,122,0.12)); color: var(--nh-amber, #e0c27a); }
+    #nh-rq-page h1 { margin: 0; font-family: var(--nh-serif, Georgia, serif); font-size: 44px; line-height: 1.1; font-weight: 500; color: var(--nh-text-1, #f4eee2); overflow-wrap: anywhere; }
+    #nh-rq-page .rp-subt { margin-top: 8px; font-size: 1.1rem; }
+    #nh-rq-page .rp-ser { margin-top: 8px; color: var(--nh-amber, #e0c27a); }
+    #nh-rq-page .rp-by { margin-top: 10px; font-size: 1.15rem; color: var(--nh-muted-2, #9a9085); }
+    #nh-rq-page .rp-by b { font-weight: 600; color: var(--nh-text-1, #f4eee2); }
+    #nh-rq-page dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 24px; margin: 40px 0 0; font-size: 0.92rem; }
+    #nh-rq-page dt { margin-bottom: 4px; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nh-muted-2, #9a9085); }
+    #nh-rq-page dd { margin: 0; font-weight: 600; color: var(--nh-text-1, #f4eee2); }
+    #nh-rq-page .rp-facts-m { display: none; }
+    #nh-rq-page .rp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 26px; }
+    #nh-rq-page .rp-go, #nh-rq-page .rp-chip, #nh-rq-page .rp-link { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 26px; border-radius: 999px; font-size: 1.05rem; text-decoration: none; }
+    #nh-rq-page .rp-go { border: none; cursor: pointer; background: var(--nh-amber, #e0c27a); color: #14110d; font-family: var(--nh-serif, Georgia, serif); font-weight: 600; }
+    #nh-rq-page .rp-go:hover { filter: brightness(1.08); }
+    #nh-rq-page .rp-chip { background: rgba(127,127,127,0.16); color: var(--nh-text-1, #f4eee2); }
+    #nh-rq-page .rp-link { padding: 0 20px; font-size: 0.95rem; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.15)); color: var(--nh-text-2, #d8cfc2); }
+    #nh-rq-page .rp-link:hover { border-color: var(--nh-text-2, #d8cfc2); }
+    #nh-rq-page .rp-rate { margin-top: 18px; font-size: 0.92rem; color: var(--nh-muted-2, #9a9085); }
+    #nh-rq-page .rp-rate b { color: var(--nh-amber, #e0c27a); font-weight: 600; }
+    #nh-rq-page .rp-desc { margin-top: 24px; white-space: pre-line; line-height: 1.6; }
+    #nh-rq-page h2 { margin: 40px 0 12px; font-family: var(--nh-serif, Georgia, serif); font-size: 1.25rem; color: var(--nh-text-1, #f4eee2); }
+    #nh-rq-page .rp-sim { display: flex; flex-wrap: wrap; gap: 18px; }
+    #nh-rq-page .rp-sim a { width: 130px; color: inherit; text-decoration: none; font-size: 0.82rem; }
+    #nh-rq-page .rp-sim img { width: 130px; height: 130px; border-radius: 8px; object-fit: cover; background: rgba(255,255,255,0.05); display: block; margin-bottom: 6px; }
+    #nh-rq-page .rp-sim b { display: block; font-weight: 500; color: var(--nh-text-1, #f4eee2); }
+    #nh-rq-page .rp-note { color: var(--nh-muted-2, #9a9085); font-size: 0.9rem; }
+    @media (max-width: 767px) {
+      #nh-rq-page .rp-in { padding: 10px 18px 140px; }
+      #nh-rq-page .rp-top { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+      #nh-rq-page .rp-cover { width: min(240px, 70vw); margin: 0 auto; }
+      #nh-rq-page h1 { font-size: 1.7rem; }
+      #nh-rq-page .rp-facts { display: none; }
+      #nh-rq-page .rp-facts-m { display: block; }
+      #nh-rq-page dl { margin-top: 24px; gap: 16px 20px; }
+    }
+
+    #nh-gs-panel #nh-rq-gs { border-top: 1px solid var(--nh-hairline, rgba(255,255,255,0.08)); margin-top: 6px; padding-top: 4px; }
+    #nh-rq-gs .rg-row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; }
+    #nh-rq-gs .rg-row:hover { background: var(--nh-amber-tint, rgba(255,255,255,0.06)); }
+    #nh-rq-gs .rg-row img, #nh-rq-gs .rg-noimg { width: 40px; height: 40px; flex-shrink: 0; border-radius: 5px; object-fit: cover; background: rgba(255,255,255,0.05); }
+    #nh-rq-gs .rg-tx { flex: 1; min-width: 0; }
+    #nh-rq-gs .rg-tx p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #nh-rq-gs .rg-t { color: var(--nh-text-1, #f4eee2); font-size: 0.9rem; }
+    #nh-rq-gs .rg-s, #nh-rq-gs .rg-msg { color: var(--nh-muted-2, #9a9085); font-size: 0.78rem; }
+    #nh-rq-gs .rg-msg { padding: 6px 14px 10px; }
+    #nh-rq-gs .rg-c { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-family: inherit; background: none; border: 1px solid var(--nh-hairline-lit, rgba(255,255,255,0.14)); color: var(--nh-text-2, #d8cfc2); }
+    #nh-rq-gs button.rg-c { cursor: pointer; }
+    #nh-rq-gs button.rg-c:hover { border-color: var(--nh-text-2, #d8cfc2); }
+    #nh-rq-gs button.rg-req { border-color: var(--nh-amber, #e0c27a); background: var(--nh-amber, #e0c27a); color: #14110d; font-weight: 600; }
+    #nh-rq-gs .rg-act { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    @media (max-width: 560px) { #nh-rq-gs .rg-act { flex-direction: column-reverse; align-items: stretch; gap: 5px; text-align: center; } #nh-rq-gs .rg-c { padding: 5px 11px; } }
+    #nh-rq-gs .rg-all { padding: 8px 14px 10px; font-size: 0.82rem; color: var(--nh-amber, #e0c27a); cursor: pointer; }
+    #nh-rq-gs .rg-all:hover { text-decoration: underline; }
   `;
   const style = document.createElement('style');
   style.id = 'nh-custom-rq-css';
@@ -332,16 +396,27 @@
       btn.id = 'nh-rq-btn';
       btn.title = 'Request a book';
       btn.innerHTML = ICON_PLUS + '<span class="nh-rq-btn-label">Request a book</span>';
-      btn.addEventListener('click', openPanel);
+      btn.addEventListener('click', () => { closePage(); openPanel(); });
     }
     anchor.insertAdjacentElement('afterend', btn);
   }
 
   // ---- Panel ----
-  const S = { q: '', page: 1, results: [], hasMore: false, loading: false, error: '', seq: 0, confirm: null };
+  const S = { q: '', page: 1, results: [], hasMore: false, loading: false, error: '', seq: 0, confirm: null, fromPage: false };
+
+  // ---- Back closes our windows, one at a time ----
+  // ABS 3: the theme's own helper (theme3/player.js) keeps one history entry per
+  // open window. Its steps take a moment, so ours wait for each other.
+  let steps = Promise.resolve();
+  const layers = () => (window.NH3 && window.NH3.player && window.NH3.player.layerOpen ? window.NH3.player : null);
+  function layerOn(close) { steps = steps.then(() => { const l = layers(); if (l) l.layerOpen(close); }).catch(() => {}); }
+  function layerOff(close) { steps = steps.then(() => { const l = layers(); return l && l.layerGone(close); }).catch(() => {}); return steps; }
+  const panelEl = () => document.getElementById('nh-rq');
+  const panelShown = () => { const el = panelEl(); return !!el && el.style.display !== 'none'; };
 
   function openPanel() {
-    if (document.getElementById('nh-rq')) return;
+    // Kept, hidden, under a details page that was opened from it.
+    if (panelEl()) { panelEl().style.display = ''; return; }
     const el = document.createElement('div');
     el.id = 'nh-rq';
     el.innerHTML = `
@@ -352,8 +427,8 @@
         <div class="nh-rq-body"></div>
       </div>`;
     document.body.appendChild(el);
-    el.querySelector('.nh-rq-bg').addEventListener('click', closePanel);
-    el.querySelector('.nh-rq-x').addEventListener('click', closePanel);
+    el.querySelector('.nh-rq-bg').addEventListener('click', () => dismiss());
+    el.querySelector('.nh-rq-x').addEventListener('click', () => dismiss());
     const input = el.querySelector('input');
     input.value = S.q;
     let t = null;
@@ -363,16 +438,40 @@
     S.confirm = null;
     render();
     setTimeout(() => input.focus(), 30);
+    layerOn(dismiss);
   }
-  function closePanel() {
-    const el = document.getElementById('nh-rq');
-    if (el) el.remove();
+  function closePanel(fromBack) {
+    const el = panelEl();
+    if (!el) return;
+    el.remove();
     document.removeEventListener('keydown', onKey);
-    S.confirm = null;
+    S.confirm = null; S.fromPage = false;
+    if (fromBack !== true) layerOff(dismiss);
+    if (P.book) drawPage();
   }
+  // Closes what is on top: the confirm step of a details page, or the whole panel.
+  function dismiss(fromBack) {
+    if (S.fromPage && P.book && P.from === 'panel') dropConfirm(fromBack); else closePanel(fromBack);
+  }
+  function dropConfirm(fromBack) {
+    S.confirm = null; S.fromPage = false;
+    render();
+    panelEl().style.display = 'none';
+    if (fromBack !== true) layerOff(dropConfirm);
+    drawPage();
+  }
+  function confirmFromPage(b) {
+    const under = !!panelEl();
+    openPanel();
+    S.fromPage = true;
+    if (under) layerOn(dropConfirm);
+    startConfirm(b);
+  }
+  function leaveConfirm() { if (S.fromPage) dismiss(); else { S.confirm = null; render(); } }
   function onKey(e) {
-    if (e.key !== 'Escape') return;
-    if (S.confirm && !S.confirm.sending) { S.confirm = null; render(); } else closePanel();
+    if (e.key !== 'Escape' || !panelShown()) return;
+    e.stopImmediatePropagation(); // one thing per press
+    if (S.confirm && !S.confirm.sending) leaveConfirm(); else dismiss();
   }
 
   function search(q, page) {
@@ -440,12 +539,12 @@
     S.results.forEach((b, i) => {
       const st = statusFor(b);
       const ser = seriesLine(b);
-      h += `<div class="nh-rq-row">
+      h += `<div class="nh-rq-row nh-rq-open" data-o="${i}">
         ${b.coverArtUrl ? `<img class="nh-rq-cover" src="${esc(b.coverArtUrl)}" alt="" loading="lazy">` : '<div class="nh-rq-cover"></div>'}
-        <div class="nh-rq-info"><div class="nh-rq-t">${esc(b.title)}</div>
+        <div class="nh-rq-info"><div class="nh-rq-t" role="link" tabindex="0">${esc(b.title)}</div>
           ${ser ? `<div class="nh-rq-sub">${esc(ser)}</div>` : ''}
           <div class="nh-rq-sub">${esc(subLine(b))}</div></div>
-        <div class="nh-rq-act">${st || `<button type="button" class="nh-rq-go" data-i="${i}">Request</button>`}</div>
+        <div class="nh-rq-act"><button type="button" class="nh-rq-ghost nh-rq-det" aria-label="Details of ${esc(b.title)}">Details</button>${st || `<button type="button" class="nh-rq-go" data-i="${i}">Request</button>`}</div>
       </div>`;
     });
     if (S.loading) h += '<div class="nh-rq-msg">Searching…</div>';
@@ -453,6 +552,11 @@
     body.innerHTML = h;
     coverFallback(body);
     body.querySelectorAll('.nh-rq-go').forEach((b) => b.addEventListener('click', () => startConfirm(S.results[+b.dataset.i])));
+    body.querySelectorAll('.nh-rq-open').forEach((row) => {
+      const open = () => { const b = S.results[+row.dataset.o]; S.scroll = body.scrollTop; panelEl().style.display = 'none'; openPage(b, 'panel'); };
+      row.addEventListener('click', (e) => { if (!e.target.closest('button:not(.nh-rq-det)')) open(); });
+      row.querySelector('.nh-rq-t').addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+    });
     const more = body.querySelector('.nh-rq-more');
     if (more) more.addEventListener('click', () => search(S.q, S.page + 1));
   }
@@ -516,7 +620,7 @@
 
   function wireConfirm(body) {
     const back = body.querySelector('.nh-rq-back');
-    if (back) back.addEventListener('click', () => { S.confirm = null; render(); });
+    if (back) back.addEventListener('click', leaveConfirm);
     const send = body.querySelector('.nh-rq-send');
     if (send) send.addEventListener('click', submit);
   }
@@ -647,12 +751,225 @@
       });
   }
 
+  // ---- Details page of a book that can be requested ----
+  // Everything comes from ReadMeABook (Audible's data): the search result is shown
+  // at once, then /_nh/rmab/book adds the large cover and whatever else it has.
+  // It lies over the page's content area; the top bar and the side rail stay usable.
+  const P = { book: null, more: null, sim: null, simError: false, from: '', path: '', el: null };
+  const plain = (s) => {
+    const html = String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*/gi, '\n\n');
+    return (/[<&]/.test(html) ? new DOMParser().parseFromString(html, 'text/html').body.textContent : html).trim();
+  };
+  const cap = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '');
+  const longDate = (d) => {
+    const x = new Date(String(d || '').slice(0, 10) + 'T12:00:00');
+    return isNaN(x) ? '' : x.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+  function openPage(b, from) {
+    if (!b) return;
+    if (from === 'panel') closePage(); else closeAll();
+    Object.assign(P, { book: b, more: null, sim: null, simError: false, from: from || '', path: location.pathname });
+    P.el = document.createElement('div');
+    P.el.id = 'nh-rq-page';
+    P.el.setAttribute('role', 'region');
+    P.el.setAttribute('aria-label', 'Book details');
+    document.body.appendChild(P.el);
+    document.addEventListener('keydown', onPageKey);
+    document.addEventListener('click', onLink, true);
+    window.addEventListener('resize', fitPage);
+    layerOn(goBack);
+    drawPage();
+    if (/^[A-Za-z0-9]{10}$/.test(b.asin || '')) {
+      getJSON('/_nh/rmab/book?asin=' + b.asin)
+        .then((d) => { if (P.book === b && d && d.audiobook) { P.more = d; drawPage(); } }).catch(() => {});
+    }
+    findInLibrary(b).then((m) => m, () => { P.simError = true; return []; })
+      .then((m) => { if (P.book === b) { P.sim = m; drawPage(); } });
+  }
+  function closePage(fromBack) {
+    if (!P.el) return steps;
+    P.el.remove();
+    P.el = null; P.book = null;
+    document.removeEventListener('keydown', onPageKey);
+    document.removeEventListener('click', onLink, true);
+    window.removeEventListener('resize', fitPage);
+    return fromBack === true ? steps : layerOff(goBack);
+  }
+  function closeAll() { closePage(); closePanel(); return steps; }
+  function onPageKey(e) { if (e.key === 'Escape' && !panelShown()) goBack(); }
+  // A link on or around the page: take our history entries away first, then go,
+  // or Back would stop at an empty step on the way.
+  function onLink(e) {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a || !P.el || a.closest('#nh-rq') || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (a.target === '_blank' || a.origin !== location.origin || a.getAttribute('href').charAt(0) === '#') return;
+    if (!layers()) { closeAll(); return; }
+    e.preventDefault(); e.stopPropagation();
+    goTo(a.href);
+  }
+  function goTo(to) { closeAll().then(() => { if (window.NH3 && window.NH3.go) window.NH3.go(to); else location.href = to; }); }
+  function goBack(fromBack) { const from = P.from; closePage(fromBack);
+    if (from !== 'panel') return;
+    openPanel();
+    panelEl().querySelector('.nh-rq-body').scrollTop = S.scroll || 0;
+  }
+  // Under the top bar, right of the side rail, wherever those are at this width.
+  function fitPage() {
+    if (!P.el) return;
+    if (location.pathname !== P.path) { closeAll(); return; }
+    const bar = document.getElementById('appbar') || document.querySelector('header[cy-id="appbar"]');
+    const rail = document.querySelector('.box-shadow-side') || document.getElementById('siderail-buttons-container');
+    const r = rail && rail.getBoundingClientRect();
+    const top = Math.round(bar ? bar.getBoundingClientRect().bottom : 64) + 'px';
+    const left = Math.round(r && r.width && r.left <= 1 && r.width < 200 ? r.right : 0) + 'px';
+    if (P.el.style.top !== top) P.el.style.top = top;
+    if (P.el.style.left !== left) P.el.style.left = left;
+  }
+  function drawPage() {
+    const b = P.book; if (!b || !P.el) return;
+    const d = Object.assign({}, b);
+    const more = (P.more && P.more.audiobook) || {};
+    Object.keys(more).forEach((k) => { if (more[k] !== null && more[k] !== undefined && more[k] !== '') d[k] = more[k]; });
+    const facts = [
+      ['Narrated by', d.narrator], ['Length', (fmtLen(d.durationMinutes) || '').trim()], ['Released', longDate(d.releaseDate)],
+      ['Publisher', d.publisherName], ['Genres', (d.genres || []).join(', ')], ['Language', cap(d.language)], ['Edition', cap(d.formatType)],
+    ].filter((f) => f[1]);
+    const dl = `<dl>${facts.map((f) => `<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>`;
+    const own = b.isAvailable && b.plexGuid ? itemHref({ id: b.plexGuid, libraryId: ((P.sim || []).find((m) => m.item.id === b.plexGuid) || { item: {} }).item.libraryId }) : '';
+    const st = b._nhRequested ? 'Requested' : b.isAvailable ? '' : b.isRequested ? prettyStatus(b.requestStatus) : '';
+    const act = own ? `<a class="rp-go" href="${esc(own)}">Open in your library</a>` : b.isAvailable ? '<span class="rp-chip">In library</span>'
+      : st ? `<span class="rp-chip">${esc(st)}</span>` : '<button type="button" class="rp-go rp-req">Request</button>';
+    const site = P.more && /^https:\/\/www\.audible\.[a-z.]+$/.test(P.more.audibleBaseUrl || '') ? P.more.audibleBaseUrl + '/pd/' + b.asin : '';
+    const sim = (P.sim || []).filter((m) => m.item.id !== b.plexGuid);
+    const desc = plain(d.description);
+    const y = P.el.scrollTop;
+    P.el.innerHTML = `<div class="rp-in">
+      <button type="button" class="rp-back">‹ ${P.from === 'panel' ? 'Back to request results' : 'Back'}</button>
+      <div class="rp-top">
+        <div class="rp-side">${d.coverArtUrl ? `<img class="rp-cover" src="${esc(d.coverArtUrl)}" alt="">` : '<div class="rp-cover"></div>'}<div class="rp-facts">${dl}</div></div>
+        <div class="rp-main">
+          <span class="rp-tag">${b.isAvailable ? 'In your library' : 'Not in your library'}</span>
+          <h1>${esc(d.title)}</h1>
+          ${d.subtitle ? `<div class="rp-subt">${esc(d.subtitle)}</div>` : ''}
+          ${seriesLine(d) ? `<div class="rp-ser">${esc(seriesLine(d))}</div>` : ''}
+          <div class="rp-by">by <b>${esc(d.author || 'Unknown author')}</b></div>
+          <div class="rp-acts">${act}${site ? `<a class="rp-link" href="${esc(site)}" target="_blank" rel="noopener noreferrer">View on Audible ↗</a>` : ''}</div>
+          ${d.rating ? `<div class="rp-rate"><b>★ ${esc(d.rating)}</b> out of 5 on Audible</div>` : ''}
+          <div class="rp-facts-m">${dl}</div>
+          ${desc ? `<div class="rp-desc">${esc(desc)}</div>` : ''}
+        </div>
+      </div>
+      ${P.sim === null ? '<h2>Similar in your library</h2><div class="rp-note">Checking your library…</div>'
+        : P.simError ? '<h2>Similar in your library</h2><div class="rp-note">Could not search your library.</div>'
+        : sim.length ? `<h2>Similar in your library</h2><div class="rp-sim">${sim.map((m) => {
+          const md = (m.item.media && m.item.media.metadata) || {};
+          return `<a href="${esc(itemHref(m.item))}"><img src="/api/items/${encodeURIComponent(m.item.id)}/cover?width=260" alt="" loading="lazy"><b>${esc(md.title || '')}</b>${esc(itemAuthors(m.item).join(', '))}</a>`;
+        }).join('')}</div>` : ''}
+    </div>`;
+    P.el.querySelector('.rp-back').addEventListener('click', goBack);
+    const req = P.el.querySelector('.rp-req');
+    if (req) req.addEventListener('click', () => confirmFromPage(b));
+    P.el.scrollTop = y;
+    fitPage();
+  }
+
+  // ---- Books to request, after the library's own results in the search menu ----
+  const G = { q: '', seq: 0, timer: null, state: '', rows: [], any: false, by: null, bySeq: 0 };
+  // Audible's own list goes on with books that have nothing to do with the words typed.
+  function fits(b, q) {
+    const have = words([b.title, b.subtitle, b.author, b.narrator, b.series].filter(Boolean).join(' '));
+    const ask = words(q);
+    return !ask.length || ask.every((w) => have.some((h) => h.startsWith(w) || (w.length >= 4 && dice(w, h) >= 0.6)));
+  }
+  // ABS's search finds an author by name but not that author's books. Without them
+  // the menu would show only books to request, as if the library had none.
+  // Called by __nhForkGsMore below with the authors found.
+  window.__nhForkGsAuthors = function (q, authors, shown) {
+    if (q.trim() !== G.q) return; // the late answer of an earlier search
+    const seq = ++G.bySeq;
+    G.by = null; drawMenu();
+    const a = (authors || [])[0];
+    if (!a) return;
+    const ids = a.copies.map((c) => c.authorId || (/\/authors\/([^/?#]+)/.exec(c.path || '') || [])[1]).filter(Boolean);
+    const seen = new Set((shown || []).map((b) => norm(b.title)));
+    Promise.all(ids.map((id) => getJSON('/api/authors/' + encodeURIComponent(id) + '?include=items').catch(() => null))).then((all) => {
+      if (seq !== G.bySeq) return;
+      const books = [];
+      all.forEach((d) => ((d && d.libraryItems) || []).forEach((it) => {
+        const k = norm(((it.media && it.media.metadata) || {}).title);
+        if (k && !seen.has(k)) { seen.add(k); books.push(it); }
+      }));
+      if (books.length) { G.by = { q, name: a.name, books, path: a.copies[0].path || '' }; drawMenu(); }
+    });
+  };
+  const G_MAX = 5;
+  const G_BOX = '.nh-gs-box, #appbar form[role="search"]';
+  document.addEventListener('input', (e) => {
+    const box = e.target && e.target.closest && e.target.closest(G_BOX);
+    if (!box || enabled !== true) return;
+    const q = (e.target.value || '').trim(), seq = ++G.seq;
+    clearTimeout(G.timer);
+    G.q = q; G.rows = []; G.any = false; G.by = null; G.bySeq++; G.state = q.length >= 3 ? 'busy' : '';
+    if (!G.state) { drawMenu(); return; }
+    G.timer = setTimeout(() => {
+      getJSON('/_nh/rmab/search?q=' + encodeURIComponent(q) + '&page=1').then((d) => {
+        if (seq !== G.seq) return;
+        const all = ((d && d.results) || []).filter((b) => !b.isAvailable);
+        G.any = all.length > 0; G.rows = all.filter((b) => fits(b, q)); G.state = 'done'; drawMenu();
+      }, () => { if (seq === G.seq) { G.state = 'error'; drawMenu(); } });
+    }, 700);
+  }, true);
+  // Emptied as when one of the library's own results is opened; that closes the menu.
+  function leaveMenu() {
+    document.querySelectorAll('.nh-gs-box input, #appbar form[role="search"] input').forEach((i) => {
+      if (!i.value) return;
+      i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur();
+    });
+  }
+  function drawMenu() {
+    const panel = document.getElementById('nh-gs-panel');
+    let box = document.getElementById('nh-rq-gs');
+    const by = G.by && G.by.q === G.q ? G.by : null;
+    if (!panel || !G.state || (G.state === 'done' && !G.any && !by)) { if (box) box.remove(); return; }
+    const sig = G.seq + G.state + (by ? G.bySeq : '');
+    if (!box || box.dataset.sig !== sig) {
+      if (box) box.remove();
+      box = document.createElement('div');
+      box.id = 'nh-rq-gs'; box.dataset.sig = sig;
+      const mine = by ? '<div class="nh-gs-head">In your library by ' + esc(by.name) + '</div>' + by.books.slice(0, G_MAX).map((it) => {
+        const md = (it.media && it.media.metadata) || {};
+        return `<div class="rg-row rg-own" data-go="${esc(itemHref(it))}"><img src="/api/items/${encodeURIComponent(it.id)}/cover?width=120" alt="" loading="lazy">
+          <div class="rg-tx"><p class="rg-t">${esc(md.title || '')}</p><p class="rg-s">${esc([md.seriesName, md.publishedYear].filter(Boolean).join(' · '))}</p></div></div>`;
+      }).join('') + (by.books.length > G_MAX && by.path ? `<div class="rg-all rg-own" data-go="${esc(by.path)}">See all ${by.books.length} in your library</div>` : '') : '';
+      box.innerHTML = mine + (G.state === 'done' && !G.any ? '' : '<div class="nh-gs-head">Not in your library, can be requested</div>') + (G.state === 'busy' ? '<div class="rg-msg">Looking for books to request…</div>'
+        : G.state === 'error' ? '<div class="rg-msg">Could not reach ReadMeABook.</div>'
+        : G.rows.slice(0, G_MAX).map((b, i) => `<div class="rg-row" data-i="${i}">${b.coverArtUrl ? `<img src="${esc(b.coverArtUrl)}" alt="" loading="lazy">` : '<span class="rg-noimg"></span>'}
+          <div class="rg-tx"><p class="rg-t">${esc(b.title)}</p><p class="rg-s">${esc(subLine(b))}</p></div>
+          <div class="rg-act"><button type="button" class="rg-c rg-det">Details</button>${b._nhRequested || b.isRequested ? '<span class="rg-c">Requested</span>' : '<button type="button" class="rg-c rg-req">Request</button>'}</div></div>`).join('')
+          + (G.any ? `<div class="rg-all rg-more">${G.rows.length ? 'See all results to request' : 'No close match. See all results'}</div>` : ''));
+      box.querySelectorAll('.rg-own').forEach((r) => r.addEventListener('click', () => {
+        const to = r.dataset.go; leaveMenu();
+        goTo(window.NH3 ? to.replace(/^\/audiobookshelf(?=\/)/, '') : to);
+      }));
+      box.querySelectorAll('.rg-row:not(.rg-own)').forEach((r) => r.addEventListener('click', (e) => {
+        const b = G.rows[+r.dataset.i], now = e.target.closest('.rg-req');
+        leaveMenu();
+        if (now) { closeAll(); confirmFromPage(b); } else openPage(b, 'menu');
+      }));
+      const all = box.querySelector('.rg-more');
+      if (all) all.addEventListener('click', () => { const q = G.q; leaveMenu(); closePage(); openPanel(); const i = document.querySelector('#nh-rq input'); i.value = q; search(q, 1); });
+    }
+    // Always last, also after the menu has been drawn again.
+    if (box.parentElement !== panel || panel.lastElementChild !== box) panel.appendChild(box);
+  }
+  new MutationObserver(drawMenu).observe(document.body, { childList: true, subtree: true });
+
   // ---- Keep the button in place across Vue re-renders ----
   let queued = false;
   function queueTick() {
     if (queued) return;
     queued = true;
-    setTimeout(() => { queued = false; try { placeButton(); } catch (e) {} }, 120);
+    setTimeout(() => { queued = false; try { placeButton(); fitPage(); } catch (e) {} }, 120);
   }
   try {
     new MutationObserver(queueTick).observe(document.documentElement, { childList: true, subtree: true });
@@ -915,6 +1232,10 @@
   window.__nhForkGsMore = function (q, exact, libs, tok) {
     // theme3 leaves empty sections out
     if (exact) exact = { books: exact.books || [], series: exact.series || [], authors: exact.authors || [] };
+    const tell = (a) => { if (window.__nhForkGsAuthors) window.__nhForkGsAuthors(q, a, exact && exact.books); };
+    if (exact && exact.authors.length) tell(exact.authors);
+    // An author's full name: their books are listed, so no look-alikes are needed.
+    if (exact && exact.authors.some((a) => norm(a.name) === norm(q))) { GS.awaiting = 0; refreshPanel(); return Promise.resolve(null); }
     if (!exact || exact.books.length >= MIN_EXACT || !libs || !libs.length) return Promise.resolve(null);
     // While this runs the panel says so (instead of a bare "No results").
     GS.awaiting = 0;
@@ -925,6 +1246,7 @@
       if (m && window.NH3) [].concat(m.books, m.series, m.authors).forEach((x) => x.copies.forEach((c) => {
         if (!c.path) c.path = '/library/' + c.lib.id + (c.itemId ? '/item/' + c.itemId : c.seriesId ? '/series/' + c.seriesId : '/authors/' + c.authorId);
       }));
+      if (m && !exact.authors.length && m.authors && m.authors.length) tell(m.authors);
       return m;
     }).finally(() => {
       if (GS.pending === q) { GS.pending = null; refreshPanel(); }
@@ -1024,6 +1346,7 @@
     };
     if (!more.books.length && !more.series.length && !more.authors.length) return null;
     // Tell the panel decorator below where the close matches start.
+    if (GS.q !== undefined && GS.q !== q.trim()) return null; // a newer search is on
     GS.split = { books: exact.books.length, series: exact.series.length, authors: exact.authors.length };
     GS.counts = { books: more.books.length, series: more.series.length, authors: more.authors.length };
     return { books: exact.books.concat(more.books), series: exact.series.concat(more.series), authors: exact.authors.concat(more.authors) };
@@ -1096,6 +1419,7 @@
   document.addEventListener('input', (e) => {
     if (e.target && e.target.closest && e.target.closest('#appbar form[role="search"], .nh-gs-box')) {
       GS.split = null; GS.counts = null; GS.pending = null;
+      GS.q = (e.target.value || '').trim();
       GS.awaiting = (e.target.value || '').trim().length >= 2 ? Date.now() : 0;
     }
   }, true);

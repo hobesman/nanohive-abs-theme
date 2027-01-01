@@ -222,6 +222,21 @@ network, using RMAB's service name). The token stays on the server; the browser 
 requests appear in RMAB under the token's user, and that user's approval settings apply. Without
 `NH_RMAB_URL` the button doesn't appear.
 
+**Details page.** A result (or its **Details** button) opens a page laid out like an ABS book
+page, with **Request** where Play would be: narrator, length, release date, publisher, genres,
+language, Audible's rating, description, and similar books in your library. It shows the search
+result at once and fills in the rest from `/_nh/rmab/book?asin=`. RMAB answers that address
+without a login and refuses API tokens on it, so the token is not sent. There is no chapter list
+or file size: RMAB has neither. On ABS 3 the browser's Back button closes one step at a time
+(confirm, details, results), using NanoHive's own helper (`NH3.player.layerOpen`/`layerGone`).
+
+**In the normal search menu.** Every search of 3 letters or more also asks RMAB (0.7 s after the
+last key) and lists up to five books under **Not in your library, can be requested**, after the
+library's own results. Results that don't match the words typed are left out, since Audible's list
+goes on with unrelated books; **See all results to request** opens the full list. ABS's search
+finds an author but not the author's books, so when an author matches, your books by them are
+listed first.
+
 ### Popular on Audible (home row)
 
 A **Popular on Audible** row on each library's home page, just above Recently Added, shows

@@ -87,6 +87,25 @@ location = /_nh/rmab/search {
     proxy_set_header Accept-Encoding "";
     proxy_read_timeout 45s;
 }
+# One book's details for the request page (theme/custom.js). RMAB answers this one
+# without a login and does not take API tokens on it, so the token is not sent.
+location = /_nh/rmab/book {
+    auth_request /_nh/api/whoami;
+    limit_except GET { deny all; }
+    set $nh_rmab "${NH_RMAB_URL}";
+    if ($nh_rmab = "") { return 404; }
+    if ($arg_asin !~ "^[A-Za-z0-9]{10}$") { return 400; }
+    resolver ${NH_RESOLVER} valid=30s ipv6=off;
+    resolver_timeout 5s;
+    proxy_connect_timeout 5s;
+    proxy_pass $nh_rmab/api/audiobooks/$arg_asin;
+    proxy_set_header Host $proxy_host;
+    proxy_ssl_server_name on;
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_set_header Accept-Encoding "";
+    proxy_read_timeout 45s;
+}
 location = /_nh/rmab/request {
     auth_request /_nh/api/whoami;
     limit_except POST { deny all; }
